@@ -4,6 +4,7 @@
 
 export class GameSocket {
   constructor({ url, resume = null, autoReconnect = true } = {}) {
+    this.handshakeRequestId = null;
     this.url = url;
     this.resume = resume;
     this.autoReconnect = autoReconnect;
@@ -127,6 +128,7 @@ export class GameSocket {
   handshake() {
     return new Promise((resolve, reject) => {
       const requestId = `hello-${++this.requestSeq}`;
+      this.handshakeRequestId = requestId;
       const timer = setTimeout(() => {
         cleanup();
         reject(new Error('Handshake timed out'));
@@ -193,7 +195,11 @@ export class GameSocket {
       }
     }
 
-    this.emit(type, payload, { requestId, message });
+    this.emit(type, payload, {
+      requestId,
+      message,
+      isHandshake: Boolean(requestId) && requestId === this.handshakeRequestId,
+    });
     if (type === 'connection:error' && !requestId) this.emit('error', payload);
   }
 

@@ -251,7 +251,7 @@ function bindSocket() {
   });
 
   socket.on('connection:error', (payload) => {
-    if (payload?.code === 'INVALID_SESSION') return;
+    if (['INVALID_SESSION', 'ROOM_NOT_FOUND', 'PLAYER_NOT_FOUND'].includes(payload?.code)) return;
     toast(payload?.message || 'Something went wrong', 'error');
   });
 

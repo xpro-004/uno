@@ -75,7 +75,7 @@ export function wireConnectionIndicator(socket, element = document.getElementByI
  */
 export function handleSessionExpiry(socket, { onExpired } = {}) {
   socket.on('connection:error', (payload, meta) => {
-    if (meta?.requestId) return;
+    if (meta?.requestId && !meta.isHandshake) return;
     if (!['INVALID_SESSION', 'ROOM_NOT_FOUND', 'PLAYER_NOT_FOUND'].includes(payload.code)) return;
     clearSession();
     if (onExpired) {
