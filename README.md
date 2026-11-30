@@ -1,0 +1,264 @@
+# UNO · Private Multiplayer
+
+A private, real-time UNO table for friends. No accounts, no matchmaking, no AI opponents — you type a display name, create a six-digit room, share the code, and play.
+
+Every rule is enforced by the server: hands are private, cards cannot be played out of turn, the 45-second clock runs on server time, and the deck is shuffled with a CSPRNG.
+
+- **Frontend** — HTML5, CSS3, vanilla ES modules, SVG card artwork (no framework, no build step)
+- **Backend** — Node.js, Express (static files + health), `ws` for the native WebSocket protocol
+- **State** — in memory only (a server restart clears active rooms, by design)
+
+---
+
+## Quick start
+
+```bash
+npm install
+cp .env.example .env      # optional, defaults are production-sane
+npm start                 # http://localhost:3000
+```
+
+Open the site in **two different browsers** (or a normal + private window), then:
+
+1. Enter a name → **Create private room**
+2. Copy the room code / share the invite link
+3. Second player: **Join with a code** → paste the code
+4. Host presses **Start game**
+
+The host must press start; a game needs at least two connected players.
+
+### Requirements
+
+- Node.js **20 or newer** (uses the built-in test runner and `crypto.randomInt`)
+- Any modern browser with WebSocket support
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Start the HTTP + WebSocket server |
+| `npm run dev` | Start with `node --watch` (auto restart on file changes) |
+| `npm test` | Run the whole test suite (unit + multi-client integration) |
+| `npm run test:integration` | Run only the real-WebSocket multiplayer tests |
+
+---
+
+## Configuration
+
+All settings are environment variables (see `.env.example`). Invalid values fall back to the default.
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP + WebSocket port |
+| `NODE_ENV` | `development` | `production` enables info-level logs |
+| `LOG_LEVEL` | `debug` / `info` | pino log level |
+| `MIN_PLAYERS` | `2` | Minimum players to start |
+| `MAX_PLAYERS` | `10` | Room capacity (2–10) |
+| `INITIAL_HAND_SIZE` | `7` | Cards dealt per player |
+| `TURN_SECONDS` | `45` | Server-authoritative turn length (5–300) |
+| `WINNING_SCORE` | `500` | Match target (50–5000) |
+| `RECONNECT_GRACE_SECONDS` | `120` | How long a disconnected seat is held |
+| `ROOM_IDLE_TIMEOUT_MINUTES` | `120` | Empty room cleanup |
+| `MAX_ROOMS` | `500` | Rejects new rooms beyond this |
+| `ALLOWED_ORIGINS` | *(empty)* | Comma-separated Origin allow-list; empty = allow all (dev). **Set this in production.** |
+| `MAX_MESSAGE_BYTES` | `8192` | WebSocket frame limit |
+| `RATE_LIMIT_MESSAGES_PER_SECOND` | `40` | Per-socket message budget |
+| `CHAT_RATE_LIMIT_MESSAGES` | `6` | Chat messages per window |
+| `CHAT_RATE_LIMIT_WINDOW_MS` | `5000` | Chat rate-limit window |
+
+Game rules are **not** configurable at runtime and never changed silently: classic 108-card UNO, stacking off, jump-in off, +4 challenge on, fixed turn timer, no AI.
+
+---
+
+## How the game works
+
+### Deck and matching
+
+108 cards: 76 numbers (0–9 × 4 colours, with two of each 1–9), 24 coloured actions (Skip / Reverse / Draw Two × 4 colours × 2 copies), 4 Wild, 4 Wild Draw Four. Every card instance gets a server-generated id.
+
+A card is playable when its colour matches the active colour, its number matches, its action matches, or it is a Wild. Wild Draw Four is only legal when the hand holds **no** card of the active colour; other players may challenge it.
+
+- **Skip** — next player loses their turn.
+- **Reverse** — flips direction (acts as Skip with two players).
+- **Draw Two** — next player draws 2 and is skipped. No stacking.
+- **Wild** — any card; the player picks the next colour.
+- **Wild Draw Four** — challenge window: a legal play costs the challenger 6 cards, an illegal play costs the offender 4. Turn order is corrected either way.
+
+Drawing: one card per turn. If the drawn card is playable the player may play it immediately, otherwise the turn ends. Empty draw pile → the discard pile (minus the top card) is reshuffled.
+
+### UNO
+
+Playing your second-to-last card without calling UNO opens a penalty window until the next player acts. Any opponent may catch it (2-card penalty); after the next turn starts the catch is no longer possible. Duplicate calls and catches are idempotent on the server.
+
+### Timer
+
+Each turn gets exactly `TURN_SECONDS`. The server stamps a deadline, broadcasts it, and every client renders the remaining time from `serverTime` deltas — never from local guesswork. Reconnecting does not restart the clock. On expiry the server draws exactly one card, ends the turn, and starts the next one; stale timeout callbacks are ignored.
+
+### Scoring
+
+Numbers = face value, Skip/Reverse/Draw Two = 20, Wild/Wild Draw Four = 50. When a player empties their hand, the winner is credited with every opponent's remaining cards. A final +2/+4 penalty is applied before scoring. First to `WINNING_SCORE` wins the match; the host can start the next round or a full rematch from the result overlay.
+
+---
+
+## Project layout
+
+```
+public/
+  index.html  lobby.html  game.html  result.html
+  css/        global, home, lobby, game, cards, animations, responsive
+  js/         app, socket, connection, room, gameplay, chat, timer,
+              cardRenderer, animations, audio, icons, utils, result
+  assets/     icons, cards, sounds, avatars
+server/
+  server.js          Express app, static hosting, /healthz, graceful shutdown
+  websocket.js       protocol: envelope, routing, acks, reconnects, broadcasts
+  config.js          env parsing with sane clamping
+  rooms/             roomManager (lifecycle) + roomState (lobby/game projection)
+  game/              deck, cardRules, engine, turnManager, scoring, challenges, unoManager
+  chat/              chatManager (sanitising, rate limiting, history)
+  security/          validation (zod), rateLimit, sessionManager (reconnect tokens)
+  utils/             random (CSPRNG helpers), logger (pino)
+tests/               deck, rules, gameplay, timer, room, chat, multiplayer (real sockets)
+```
+
+The engine is pure and deterministic given a seed/RNG, so tests drive it directly; `websocket.js` only translates messages into engine calls and never trusts client-supplied state.
+
+---
+
+## WebSocket protocol
+
+Endpoint: `/ws`. Every frame is JSON:
+
+```json
+{ "type": "game:play_card", "requestId": "c3f1…", "roomCode": "417657", "payload": { "cardId": "…" } }
+```
+
+Server frames always include `type`, `payload` and `serverTime` (epoch ms, used for clock sync). Direct replies to a request reuse the `requestId`:
+
+```json
+{ "type": "ack", "requestId": "c3f1…", "payload": { "ok": true }, "serverTime": 1730000000000 }
+{ "type": "connection:error", "requestId": "c3f1…", "payload": { "code": "NOT_YOUR_TURN", "message": "…" }, "serverTime": … }
+```
+
+Critical actions are idempotent per `requestId`: retrying the same id returns the cached response instead of replaying the move.
+
+### Events
+
+**Connection** — `connection:hello` (server → client), `connection:ready`, `connection:error`, `connection:ping`, `connection:pong`
+
+**Player** — `player:set_name`, `player:joined`, `player:left`, `player:reconnect`, `player:disconnected`, `player:reconnected`, `player:kicked`
+
+**Room** — `room:create`, `room:join`, `room:leave`, `room:state`, `room:start`, `room:kick`, `room:return`, `room:host_changed`, `room:invite`
+
+**Gameplay** — `game:started`, `game:state`, `game:play_card`, `game:draw_card`, `game:end_turn`, `game:call_uno`, `game:catch_uno`, `game:choose_color`, `game:challenge`, `game:turn_changed`, `game:timer_update`, `game:timeout`, `game:round_finished`, `game:match_finished`, `game:rematch`
+
+**Chat** — `chat:send`, `chat:receive`, `chat:system`
+
+`game:state` is personalised: it contains *your* hand, public hand counts, the discard, the active colour, direction, whose turn it is and the deadline. Opponent card identities are never serialised.
+
+### Reconnection
+
+`room:create` / `room:join` return a `reconnectToken`. Store it client-side (`sessionStorage`), and on load send:
+
+```json
+{ "type": "player:reconnect", "payload": { "roomCode": "417657", "playerId": "…", "token": "…" } }
+```
+
+The server validates the token against the room, restores the seat, replies with your private hand and the *remaining* turn time. Invalid or expired tokens are rejected with `connection:error`. A seat is held for `RECONNECT_GRACE_SECONDS`; if the host does not return, host role migrates to a connected player.
+
+---
+
+## Security model
+
+- Server-authoritative: turn ownership, card ownership, colour choice, +4 legality, UNO penalties and scores are all re-checked server-side. Client payloads only ever contain ids.
+- Deck shuffled with `crypto.randomInt` (Fisher–Yates); ids from `crypto.randomUUID`.
+- Reconnect tokens are 32-byte random secrets, compared in constant time, never broadcast.
+- Origin allow-list (`ALLOWED_ORIGINS`), frame size cap, per-socket rate limiting, chat rate limiting, zod schema validation on every message, safe JSON parsing (bad frames close the socket, they do not crash the process).
+- Chat text is sanitised and capped at 300 characters; system messages are server-generated.
+- Responses carry strict security headers (CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`).
+
+---
+
+## Testing
+
+```bash
+npm test
+```
+
+The suite (81 tests) covers:
+
+- **Deck** — 108 cards, exact distribution, unique ids, shuffle sanity
+- **Rules** — colour/number/action matching, Skip, Reverse (incl. two-player), Draw Two, Wild, +4 legal/illegal, challenges, UNO call + penalty, draw-then-play
+- **Engine** — scoring, match completion, final-card penalties, dominant colour, playable filtering
+- **Timer** — exact deadline, single timeout draw, no duplicate timeouts, stale callbacks, deadline reset, reconnect keeps remaining time, late actions rejected
+- **Rooms** — host migration, start guards, no joining mid-game, token privacy, cleanup
+- **Chat** — delivery, rate limiting, isolation between rooms, length cap
+- **Multiplayer (real sockets)** — two-player full round, four-player private hands, ten-player capacity, disconnect/reconnect, host migration, invalid actions, rematch
+
+Run two real clients against a running server by hand:
+
+```bash
+npm start
+# then in two browsers: http://localhost:3000
+```
+
+---
+
+## Deployment
+
+The server is a plain Node process; anything that can run Node 20+ works.
+
+```bash
+NODE_ENV=production \
+ALLOWED_ORIGINS=https://uno.example.com \
+PORT=3000 \
+npm start
+```
+
+Notes:
+
+- Terminate TLS at a reverse proxy (nginx, Caddy, Fly, Render, Railway…) and proxy both HTTP and the WebSocket upgrade:
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:3000;
+  proxy_http_version 1.1;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "upgrade";
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+- `GET /healthz` returns `{ status, uptimeSeconds, rooms, players, playing }` for load balancers.
+- **Sticky sessions are required if you run more than one instance** — room state lives in the process that created it. For a single node, no affinity is needed.
+- Set `ALLOWED_ORIGINS` in production; an empty list accepts any origin.
+- Run behind a supervisor (systemd, Docker restart policy, PM2) so the process comes back after a crash.
+
+Minimal systemd unit:
+
+```ini
+[Service]
+WorkingDirectory=/srv/uno
+EnvironmentFile=/srv/uno/.env
+ExecStart=/usr/bin/node server/server.js
+Restart=always
+```
+
+---
+
+## Known limitations
+
+- **In-memory only.** Restarting the server drops every room and match. There is no database and no persistence layer (intentional for v1).
+- **Single instance.** Horizontal scaling would need a shared room store and a pub/sub layer; the WebSocket layer currently assumes one process owns a room.
+- **Reconnect grace is fixed per process** (`RECONNECT_GRACE_SECONDS`), and an abandoned seat keeps its cards until the grace period expires — the room does not auto-skip abandoned players beyond the normal turn timer.
+- **No spectator mode, no public matchmaking, no accounts, no bots** — by design.
+- **Chat is not persisted.** History lives in memory with the room.
+- **Rate limits are per socket**, so reconnecting resets a socket's budget (chat limits are per player within the room).
+- Timers are process-local (`setTimeout` plus deadline validation); a paused/blocked event loop delays timeouts until it recovers, at which point the deadline check still resolves the turn correctly.
+
+---
+
+## License
+
+Private project for personal use. UNO is a trademark of Mattel; this code ships original card artwork and branding and is not affiliated with Mattel.

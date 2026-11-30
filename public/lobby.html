@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060a18" />
+    <title>UNO · Lobby</title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/cards.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/lobby.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body class="page page-lobby">
+    <div class="bg-aurora" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+
+    <header class="topbar">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>UNO</a>
+      <div class="conn-indicator" id="connIndicator" data-status="reconnecting" role="status">
+        <span class="dot"></span><span data-conn-label>Connecting…</span>
+      </div>
+    </header>
+
+    <main class="lobby">
+      <div class="lobby-main">
+        <section class="room-card panel" aria-labelledby="roomCodeLabel">
+          <div class="room-code-block">
+            <span class="label" id="roomCodeLabel">Room code</span>
+            <strong class="room-code" id="roomCode">------</strong>
+            <div class="room-code-actions">
+              <button id="copyBtn" class="btn btn-small btn-ghost" type="button">Copy code</button>
+              <button id="shareBtn" class="btn btn-small btn-ghost" type="button">
+                Share invite
+              </button>
+            </div>
+          </div>
+          <div class="room-meta">
+            <span class="pill" id="playerCount">1 / 10 players</span>
+            <span class="pill" id="roomStatus" data-status="waiting">Waiting for players</span>
+          </div>
+        </section>
+
+        <section class="players-panel panel" aria-labelledby="playersTitle">
+          <h2 id="playersTitle">Players</h2>
+          <ul class="player-list" id="playerList"></ul>
+          <div class="lobby-actions">
+            <button id="startBtn" class="btn btn-primary" type="button" hidden>
+              Start game
+            </button>
+            <button id="leaveBtn" class="btn btn-ghost" type="button">Leave room</button>
+          </div>
+          <p id="lobbyHint" class="lobby-hint"></p>
+        </section>
+      </div>
+
+      <section class="lobby-chat panel" data-chat aria-label="Room chat">
+        <div class="chat-head">
+          <h2 class="chat-title">Room chat</h2>
+          <span class="hint">300 chars</span>
+        </div>
+        <div class="chat-messages scroll-thin" data-chat-messages></div>
+        <div class="chat-emoji" data-chat-emoji></div>
+        <form class="chat-form" data-chat-form>
+          <input
+            class="chat-input"
+            data-chat-input
+            type="text"
+            maxlength="300"
+            placeholder="Message the table…"
+            autocomplete="off"
+            aria-label="Chat message"
+          />
+          <button class="chat-send" type="submit" aria-label="Send message">➤</button>
+        </form>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/room.js"></script>
+  </body>
+</html>

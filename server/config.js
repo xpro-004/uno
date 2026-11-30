@@ -1,0 +1,49 @@
+import 'dotenv/config';
+
+function int(name, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number.parseInt(raw, 10);
+  if (!Number.isFinite(value) || value < min || value > max) return fallback;
+  return value;
+}
+
+function list(name) {
+  return (process.env[name] || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+export const config = {
+  env: nodeEnv,
+  isProduction: nodeEnv === 'production',
+  port: int('PORT', 3000, { min: 1, max: 65535 }),
+  logLevel: process.env.LOG_LEVEL || (nodeEnv === 'production' ? 'info' : 'debug'),
+
+  game: {
+    minPlayers: int('MIN_PLAYERS', 2, { min: 2, max: 10 }),
+    maxPlayers: int('MAX_PLAYERS', 10, { min: 2, max: 10 }),
+    initialHandSize: int('INITIAL_HAND_SIZE', 7, { min: 1, max: 20 }),
+    turnSeconds: int('TURN_SECONDS', 45, { min: 5, max: 300 }),
+    winningScore: int('WINNING_SCORE', 500, { min: 50, max: 5000 }),
+  },
+
+  rooms: {
+    idleTimeoutMs: int('ROOM_IDLE_TIMEOUT_MINUTES', 120, { min: 1, max: 1440 }) * 60_000,
+    maxRooms: int('MAX_ROOMS', 500, { min: 1, max: 100_000 }),
+    reconnectGraceMs: int('RECONNECT_GRACE_SECONDS', 120, { min: 10, max: 3600 }) * 1000,
+  },
+
+  security: {
+    allowedOrigins: list('ALLOWED_ORIGINS'),
+    maxMessageBytes: int('MAX_MESSAGE_BYTES', 8192, { min: 512, max: 1_048_576 }),
+    rateLimitMessagesPerSecond: int('RATE_LIMIT_MESSAGES_PER_SECOND', 40, { min: 5, max: 1000 }),
+    chatRateLimitMessages: int('CHAT_RATE_LIMIT_MESSAGES', 6, { min: 1, max: 100 }),
+    chatRateLimitWindowMs: int('CHAT_RATE_LIMIT_WINDOW_MS', 5000, { min: 500, max: 60_000 }),
+  },
+};
+
+export default config;

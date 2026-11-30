@@ -1,0 +1,286 @@
+/* ==========================================================================
+   room.js — lobby: player list, host controls, invites and chat
+   ========================================================================== */
+
+import {
+  createSocket,
+  getSession,
+  clearSession,
+  wireConnectionIndicator,
+  handleSessionExpiry,
+  reportError,
+} from './connection.js';
+import { $, toast, initials, colorIndex } from './utils.js';
+import { ChatUI } from './chat.js';
+import { sound } from './audio.js';
+
+const session = getSession();
+if (!session?.roomCode) {
+  window.location.replace('/');
+}
+
+const els = {
+  roomCode: $('#roomCode'),
+  playerCount: $('#playerCount'),
+  roomStatus: $('#roomStatus'),
+  playerList: $('#playerList'),
+  startBtn: $('#startBtn'),
+  leaveBtn: $('#leaveBtn'),
+  copyBtn: $('#copyBtn'),
+  shareBtn: $('#shareBtn'),
+  hint: $('#lobbyHint'),
+  chatRoot: $('[data-chat]'),
+  toast: $('#toast'),
+};
+
+const ui = {
+  lobby: null,
+  chatLoaded: false,
+  chatCount: 0,
+};
+
+let socket;
+let chat;
+
+function badge(text, className) {
+  const element = document.createElement('span');
+  element.className = `badge ${className}`;
+  element.textContent = text;
+  return element;
+}
+
+function inviteLink(code) {
+  return `${window.location.origin}/?room=${code}`;
+}
+
+async function copyCode() {
+  const code = ui.lobby?.code || session.roomCode;
+  try {
+    await navigator.clipboard.writeText(code);
+    toast('Room code copied', 'success');
+  } catch {
+    toast(`Room code: ${code}`, 'info', 5000);
+  }
+}
+
+async function shareRoom() {
+  const code = ui.lobby?.code || session.roomCode;
+  const link = inviteLink(code);
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'Join my UNO table',
+        text: `Room code ${code} — come play!`,
+        url: link,
+      });
+      return;
+    } catch {
+      /* user cancelled */
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    toast('Invite link copied', 'success');
+  } catch {
+    toast(`Invite link: ${link}`, 'info', 6000);
+  }
+}
+
+async function startGame() {
+  els.startBtn.disabled = true;
+  try {
+    await socket.request('room:start', {});
+    sound.play();
+  } catch (error) {
+    reportError(error);
+    els.startBtn.disabled = false;
+  }
+}
+
+async function leaveRoom() {
+  els.leaveBtn.disabled = true;
+  try {
+    await socket.request('room:leave', {});
+  } catch {
+    /* leaving anyway */
+  }
+  clearSession();
+  socket.close();
+  window.location.assign('/');
+}
+
+async function kickPlayer(playerId) {
+  try {
+    await socket.request('room:kick', { playerId });
+    toast('Player removed', 'success');
+  } catch (error) {
+    reportError(error);
+  }
+}
+
+function renderPlayerRow(player, state) {
+  const row = document.createElement('li');
+  row.className = 'seat-row';
+  if (player.id === state.you?.id) row.classList.add('is-you');
+  if (!player.connected) row.classList.add('is-offline');
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  avatar.dataset.color = String(colorIndex(player.id));
+  avatar.textContent = initials(player.name);
+  row.appendChild(avatar);
+
+  const main = document.createElement('div');
+  main.className = 'seat-main';
+
+  const name = document.createElement('div');
+  name.className = 'seat-name';
+  const nameText = document.createElement('span');
+  nameText.textContent = player.name;
+  name.appendChild(nameText);
+  if (player.isHost) name.appendChild(badge('Host', 'badge-host'));
+  if (player.id === state.you?.id) name.appendChild(badge('You', 'badge-you'));
+  main.appendChild(name);
+
+  const sub = document.createElement('div');
+  sub.className = 'seat-sub';
+  const dot = document.createElement('span');
+  dot.className = 'status-dot';
+  dot.dataset.online = String(Boolean(player.connected));
+  sub.appendChild(dot);
+  const statusText = document.createElement('span');
+  statusText.textContent = player.connected ? 'Ready' : 'Disconnected';
+  sub.appendChild(statusText);
+  main.appendChild(sub);
+  row.appendChild(main);
+
+  if (state.you?.isHost && player.id !== state.you.id) {
+    const kick = document.createElement('button');
+    kick.type = 'button';
+    kick.className = 'kick-btn';
+    kick.title = `Remove ${player.name}`;
+    kick.setAttribute('aria-label', `Remove ${player.name}`);
+    kick.textContent = '✕';
+    kick.addEventListener('click', () => kickPlayer(player.id));
+    row.appendChild(kick);
+  }
+
+  return row;
+}
+
+function renderLobby(state) {
+  ui.lobby = state;
+  els.roomCode.textContent = state.code;
+  document.title = `UNO · Room ${state.code}`;
+  els.playerCount.textContent = `${state.players.length} / ${state.settings.maxPlayers} players`;
+  els.roomStatus.textContent = state.status === 'waiting' ? 'Waiting for players' : 'Game in progress';
+  els.roomStatus.dataset.status = state.status;
+
+  const connected = state.players.filter((player) => player.connected).length;
+  const isHost = Boolean(state.you?.isHost);
+  els.startBtn.hidden = !isHost;
+  els.startBtn.disabled = connected < state.settings.minPlayers;
+
+  if (isHost) {
+    els.hint.textContent =
+      connected < state.settings.minPlayers
+        ? `Waiting for ${state.settings.minPlayers - connected} more player(s)…`
+        : 'Everyone here? Start the game when you are ready.';
+  } else {
+    els.hint.textContent = 'The host starts the game when everyone is ready.';
+  }
+
+  els.playerList.innerHTML = '';
+  for (const player of state.players) {
+    els.playerList.appendChild(renderPlayerRow(player, state));
+  }
+
+  if (!state.you) return;
+  chat.setPlayerId(state.you.id);
+
+  if (!ui.chatLoaded || state.chat.length > ui.chatCount) {
+    chat.renderHistory(state.chat);
+    ui.chatCount = state.chat.length;
+    ui.chatLoaded = true;
+  }
+}
+
+function bindSocket() {
+  socket.on('room:state', (state) => {
+    renderLobby(state);
+    if (state.status !== 'waiting') {
+      window.location.assign('/game');
+    }
+  });
+
+  socket.on('game:started', () => {
+    sound.uno();
+    window.location.assign('/game');
+  });
+
+  socket.on('game:state', (state) => {
+    if (state.status === 'playing') window.location.assign('/game');
+  });
+
+  socket.on('player:joined', (payload) => {
+    if (payload?.player?.id !== session.playerId) {
+      toast(`${payload?.player?.name || 'A player'} joined`, 'success');
+    }
+  });
+
+  socket.on('player:left', (payload) => {
+    toast(`${payload?.name || 'A player'} left the room`, 'info');
+  });
+
+  socket.on('player:disconnected', (payload) => {
+    toast(`${payload?.name || 'A player'} disconnected`, 'error');
+  });
+
+  socket.on('player:reconnected', (payload) => {
+    toast(`${payload?.name || 'A player'} reconnected`, 'success');
+  });
+
+  socket.on('room:host_changed', (payload) => {
+    toast(`${payload?.hostName || 'A player'} is now the host`, 'info');
+  });
+
+  socket.on('player:kicked', () => {
+    clearSession();
+    toast('You were removed from the room', 'error');
+    setTimeout(() => window.location.replace('/'), 1200);
+  });
+
+  socket.on('connection:error', (payload) => {
+    if (payload?.code === 'INVALID_SESSION') return;
+    toast(payload?.message || 'Something went wrong', 'error');
+  });
+
+  socket.on('reconnected', () => {
+    toast('Reconnected', 'success');
+  });
+}
+
+function bindUi() {
+  els.startBtn.addEventListener('click', startGame);
+  els.leaveBtn.addEventListener('click', leaveRoom);
+  els.copyBtn.addEventListener('click', copyCode);
+  els.shareBtn.addEventListener('click', shareRoom);
+}
+
+async function init() {
+  socket = createSocket();
+  wireConnectionIndicator(socket);
+  handleSessionExpiry(socket);
+  chat = new ChatUI({ socket, root: els.chatRoot });
+  bindUi();
+  bindSocket();
+
+  try {
+    await socket.connect();
+  } catch (error) {
+    reportError(error);
+    setTimeout(() => window.location.replace('/'), 1600);
+  }
+}
+
+if (session?.roomCode) init();

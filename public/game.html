@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060a18" />
+    <title>UNO · Table</title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/cards.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/game.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body class="page page-game">
+    <div class="bg-aurora" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="game-screen">
+      <header class="game-topbar">
+        <div class="room-pill">
+          <span class="label">Room</span>
+          <span id="roomCodeLabel">------</span>
+        </div>
+        <div class="topbar-actions">
+          <div class="conn-indicator" id="connIndicator" data-status="reconnecting" role="status">
+            <span class="dot"></span><span data-conn-label>Connecting…</span>
+          </div>
+          <button id="settingsBtn" class="btn btn-ghost btn-icon" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+            </svg>
+          </button>
+          <button id="exitBtn" class="btn btn-ghost btn-icon" type="button" aria-label="Exit table">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="opponents" aria-label="Opponents">
+        <div class="opponents-strip" id="opponents"></div>
+      </section>
+
+      <section class="table-center" aria-label="Table">
+        <div class="table-status">
+          <div class="turn-pill" id="turnPill" data-you="false"></div>
+          <div class="direction-chip" id="directionChip" data-direction="1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.3 6.3" />
+              <path d="M20 5v6h-6" />
+            </svg>
+            <span data-direction-label>Clockwise</span>
+          </div>
+        </div>
+
+        <div class="piles">
+          <div class="pile-block">
+            <button id="drawPileBtn" class="draw-pile-btn" type="button" aria-label="Draw a card">
+              <div class="pile-stack" id="drawStack"></div>
+            </button>
+            <span class="pile-label">Draw <span class="count" id="drawCount">0</span></span>
+          </div>
+
+          <div class="timer-ring" id="timerRing" role="timer" aria-label="Turn timer">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <defs>
+                <linearGradient id="timerGradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#35c46a" />
+                  <stop offset="0.55" stop-color="#ffc531" />
+                  <stop offset="1" stop-color="#ff4d5f" />
+                </linearGradient>
+              </defs>
+              <circle class="track" cx="50" cy="50" r="44" />
+              <circle class="progress" cx="50" cy="50" r="44" />
+            </svg>
+            <span class="timer-value">45</span>
+            <span class="timer-label">sec</span>
+          </div>
+
+          <div class="pile-block">
+            <div class="discard-wrap">
+              <div class="color-halo" id="colorHalo"></div>
+              <div class="discard-stack" id="discardStack"></div>
+            </div>
+            <span class="pile-label">
+              Discard <span class="color-chip" id="activeColorChip" data-color="none"></span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="you-area" aria-label="Your hand">
+        <div class="you-bar">
+          <div class="you-identity">
+            <div class="avatar" id="youAvatar">?</div>
+            <span class="you-name" id="youName">You</span>
+            <span class="badge badge-uno" id="youUnoBadge" hidden>UNO</span>
+          </div>
+          <span class="hint" id="youCardCount">0 cards</span>
+        </div>
+        <div class="hand-wrap">
+          <div class="hand" id="hand"></div>
+        </div>
+        <p class="hint center" id="handHint"></p>
+      </section>
+
+      <div class="action-bar">
+        <button id="unoBtn" class="btn-uno" type="button" disabled>UNO!</button>
+        <button id="drawBtn" class="btn btn-secondary btn-draw" type="button" disabled>
+          Waiting…
+        </button>
+        <button
+          id="chatBtn"
+          class="btn btn-ghost btn-chat-toggle"
+          type="button"
+          aria-label="Open chat"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z" />
+          </svg>
+          <span id="chatUnread" class="chat-unread" hidden>0</span>
+        </button>
+      </div>
+    </div>
+
+    <aside class="chat-panel" id="chatPanel" aria-hidden="true" aria-label="Table chat">
+      <div class="chat-panel-head">
+        <h2>Table chat</h2>
+        <button id="chatClose" class="chat-close" type="button" aria-label="Close chat">✕</button>
+      </div>
+      <div class="chat-messages scroll-thin" data-chat-messages></div>
+      <div class="chat-emoji" data-chat-emoji></div>
+      <form class="chat-form" data-chat-form>
+        <input
+          class="chat-input"
+          data-chat-input
+          type="text"
+          maxlength="300"
+          placeholder="Message the table…"
+          autocomplete="off"
+          aria-label="Chat message"
+        />
+        <button class="chat-send" type="submit" aria-label="Send message">➤</button>
+      </form>
+    </aside>
+
+    <div class="modal-backdrop" id="colorModal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="colorTitle">
+        <h2 id="colorTitle">Choose a color</h2>
+        <p>Pick the color that play continues with.</p>
+        <div class="color-picker" id="colorPicker">
+          <button class="color-option" data-color="red" type="button">Red</button>
+          <button class="color-option" data-color="blue" type="button">Blue</button>
+          <button class="color-option" data-color="green" type="button">Green</button>
+          <button class="color-option" data-color="yellow" type="button">Yellow</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="wild4Modal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wild4Title">
+        <h2 id="wild4Title">Wild Draw Four</h2>
+        <p>Draw 4 cards — or challenge if you think the play was illegal.</p>
+        <div class="challenge-illustration" id="wild4Card"></div>
+        <div class="modal-actions">
+          <button id="wild4Accept" class="btn btn-secondary" type="button">Draw 4</button>
+          <button id="wild4Challenge" class="btn btn-danger" type="button">Challenge</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="resultOverlay" hidden>
+      <div class="overlay-card" role="dialog" aria-modal="true" aria-label="Round result">
+        <div id="resultContent"></div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop" id="settingsModal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <h2 id="settingsTitle">Table settings</h2>
+        <div class="settings-row">
+          <div>
+            <strong>Sound effects</strong>
+            <div class="hint">Card clicks, UNO chimes and the win fanfare.</div>
+          </div>
+          <button
+            id="soundToggle"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="true"
+            aria-label="Sound effects"
+          ></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <strong>Invite friends</strong>
+            <div class="hint">Share the room code from the lobby to fill the table.</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="closeSettings" class="btn btn-ghost" type="button">Close</button>
+          <button id="leaveTableBtn" class="btn btn-danger" type="button">Leave table</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/gameplay.js"></script>
+  </body>
+</html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060a18" />
+    <meta
+      name="description"
+      content="Private real-time multiplayer UNO with friends. No sign-up, no bots — just a six-digit room code."
+    />
+    <title>UNO — Private multiplayer card game</title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/cards.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/home.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body class="page page-home">
+    <div class="bg-aurora" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="floating-cards" id="floatingCards" aria-hidden="true"></div>
+
+    <main class="home">
+      <header class="hero">
+        <h1 class="logo" aria-label="UNO private multiplayer">
+          <span class="logo-word" aria-hidden="true"
+            ><span class="l l-u">U</span><span class="l l-n">N</span><span class="l l-o">O</span></span
+          >
+          <span class="logo-sub">Private multiplayer</span>
+        </h1>
+        <p class="tagline">
+          Gather your friends, share a six-digit code and play the classic card game in real time.
+          No accounts, no downloads, no bots.
+        </p>
+      </header>
+
+      <section class="auth-panel panel" aria-labelledby="playTitle">
+        <h2 id="playTitle" class="visually-hidden">Play now</h2>
+
+        <div class="resume-banner" id="resumeBanner" hidden>
+          <div class="resume-copy">
+            <strong>You're still in room <span id="resumeCode"></span></strong>
+            <span class="hint">Rejoin your table or leave it to start a new one.</span>
+          </div>
+          <div class="resume-actions">
+            <button id="resumeBtn" class="btn btn-small btn-secondary" type="button">Rejoin</button>
+            <button id="resumeLeaveBtn" class="btn btn-small btn-ghost" type="button">Leave</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="nameInput">Your display name</label>
+          <input
+            id="nameInput"
+            class="input"
+            type="text"
+            maxlength="20"
+            placeholder="e.g. Alex"
+            autocomplete="nickname"
+            spellcheck="false"
+            required
+          />
+          <div class="name-hint">
+            <span>2–20 characters, visible to everyone in the room.</span>
+            <span class="char-count" id="nameCharCount">0/20</span>
+          </div>
+        </div>
+
+        <div class="home-actions">
+          <button id="createBtn" class="btn btn-primary btn-block" type="button">
+            Create private room
+          </button>
+          <button
+            id="joinToggle"
+            class="btn btn-ghost btn-block"
+            type="button"
+            aria-expanded="false"
+            aria-controls="joinForm"
+          >
+            Join with a code
+          </button>
+        </div>
+
+        <form id="joinForm" class="join-form" hidden>
+          <input
+            id="codeInput"
+            class="input input--code"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="000000"
+            aria-label="Six digit room code"
+            autocomplete="off"
+          />
+          <button class="btn btn-secondary" type="submit">Join room</button>
+        </form>
+
+        <p id="homeError" class="form-error" role="alert"></p>
+        <p class="hint center">No sign-up. No email. Just your name and a room code.</p>
+      </section>
+
+      <section class="how-to" aria-labelledby="howTitle">
+        <h2 id="howTitle">How to play</h2>
+        <div class="rules-grid">
+          <article class="rule-card">
+            <div class="rule-icon" data-color="red" aria-hidden="true">7</div>
+            <div>
+              <h3>Match the pile</h3>
+              <p>Play a card matching the colour or the symbol on top. Wilds can go on anything.</p>
+            </div>
+          </article>
+          <article class="rule-card">
+            <div class="rule-icon" data-color="blue" aria-hidden="true">+</div>
+            <div>
+              <h3>Draw when stuck</h3>
+              <p>Each player starts with seven cards. No playable card? Draw exactly one.</p>
+            </div>
+          </article>
+          <article class="rule-card">
+            <div class="rule-icon" data-color="green" aria-hidden="true">⇄</div>
+            <div>
+              <h3>Action cards</h3>
+              <p>Skip, Reverse and Draw Two bend the table. Reverse acts as Skip with two players.</p>
+            </div>
+          </article>
+          <article class="rule-card">
+            <div class="rule-icon" data-color="yellow" aria-hidden="true">1</div>
+            <div>
+              <h3>Call UNO</h3>
+              <p>Down to one card? Call UNO before the next player acts, or draw a two-card penalty.</p>
+            </div>
+          </article>
+          <article class="rule-card">
+            <div class="rule-icon" data-color="wild" aria-hidden="true">★</div>
+            <div>
+              <h3>Wild Draw Four</h3>
+              <p>Only legal with no card of the active colour. The next player may challenge the play.</p>
+            </div>
+          </article>
+          <article class="rule-card">
+            <div class="rule-icon" data-color="red" aria-hidden="true">500</div>
+            <div>
+              <h3>First to 500</h3>
+              <p>Round winners score the value of every card left in their opponents' hands.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="home-footer">
+        <p>
+          <strong>UNO</strong> private tables · 2–10 players · 45-second turns · first to 500 points
+          wins
+        </p>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

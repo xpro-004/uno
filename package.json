@@ -1,0 +1,28 @@
+{
+  "name": "uno-private-multiplayer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private real-time multiplayer UNO game with server-authoritative WebSocket gameplay",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node --watch server/server.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:watch": "node --test --watch \"tests/**/*.test.js\"",
+    "test:integration": "node --test tests/multiplayer.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "pino": "^9.3.2",
+    "ws": "^8.18.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "pino-pretty": "^11.2.2"
+  }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#060a18" />
+    <title>UNO · Results</title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/global.css" />
+    <link rel="stylesheet" href="/css/cards.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/home.css" />
+    <link rel="stylesheet" href="/css/game.css" />
+    <link rel="stylesheet" href="/css/responsive.css" />
+  </head>
+  <body class="page page-home">
+    <div class="bg-aurora" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+
+    <main class="home">
+      <header class="hero">
+        <h1 class="logo" aria-label="UNO results">
+          <span class="logo-word" aria-hidden="true"
+            ><span class="l l-u">U</span><span class="l l-n">N</span><span class="l l-o">O</span></span
+          >
+          <span class="logo-sub">Match results</span>
+        </h1>
+        <p class="tagline" id="resultSubtitle">Final standings from your table.</p>
+      </header>
+
+      <section class="auth-panel panel" id="resultPanel" aria-live="polite"></section>
+
+      <div class="overlay-actions" id="resultActions"></div>
+
+      <footer class="home-footer">
+        <p><strong>UNO</strong> private tables · scores reset with every new match</p>
+      </footer>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/result.js"></script>
+  </body>
+</html>

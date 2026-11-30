@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Motion — shared keyframes and animation helpers
+   ========================================================================== */
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vmax, 4vmax, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-4vmax, -3vmax, 0) scale(0.96);
+  }
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes card-deal {
+  from {
+    opacity: 0;
+    transform: translateY(46px) rotate(-6deg) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0) scale(1);
+  }
+}
+
+@keyframes card-land {
+  0% {
+    transform: translateY(-26px) scale(1.12) rotate(-6deg);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+
+@keyframes card-draw {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes float-card {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--rot, -8deg));
+  }
+  50% {
+    transform: translateY(-22px) rotate(calc(var(--rot, -8deg) + 4deg));
+  }
+}
+
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.55), 0 0 18px rgba(255, 197, 49, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(255, 197, 49, 0), 0 0 30px rgba(255, 197, 49, 0.6);
+  }
+}
+
+@keyframes uno-pulse {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(2deg);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes turn-ring {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes fly-to-pile {
+  from {
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(1) rotate(0);
+    opacity: 1;
+  }
+  to {
+    transform: translate(0, 0) scale(0.82) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotate(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--drift, 0), 110vh, 0) rotate(var(--spin, 720deg));
+    opacity: 0.9;
+  }
+}
+
+/* ------------------------------------------------------------- helpers */
+
+.anim-shake {
+  animation: shake-x 0.42s ease;
+}
+
+.anim-pop {
+  animation: pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-glow {
+  animation: glow-pulse 1.8s ease-in-out infinite;
+}
+
+.anim-uno {
+  animation: uno-pulse 0.9s ease-in-out infinite;
+}
+
+/* Flying card clone used when a card is played. */
+.flying-card {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.42s ease;
+  will-change: transform, opacity;
+}
+
+/* Turn indicator ring around the active seat. */
+.seat.is-current .avatar {
+  box-shadow: 0 0 0 3px rgba(255, 197, 49, 0.9), 0 0 24px rgba(255, 197, 49, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Confetti canvas */
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 150;
+}
+
+/* Direction arrow spin on reverse */
+.direction-flip {
+  animation: pop-in 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Timer urgency */
+.timer.is-urgent .timer-value {
+  color: #ff8a95;
+  animation: pulse-dot 0.9s ease-in-out infinite;
+}
