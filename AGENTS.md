@@ -24,6 +24,9 @@ npm test                      # 83 tests: unit + real-socket integration
 
 - Vanilla ES modules only, no build step. `public/js/gameplay.js` owns the game screen, `room.js` the lobby, `result.js` the results page, `icons.js` the inline SVG icons (`iconMarkup('trophy')`), `cardRenderer.js` the card faces (all SVG, generated from card data).
 - `result.html` links `game.css` because the standings/hero components live there.
+- `public/css/board.css` is the game-table skin (felt board, seat pods, hand fan, mobile hand scroller). It loads **last** on `game.html` so it can override `responsive.css`; keep that order.
+- Hand geometry is computed in `layoutHand(count)` (`gameplay.js`): it writes `--hand-card-w` / `--hand-overlap` and the CSS fans cards with `--i` / `--n`. Anything that changes hand sizing belongs there, not in JS inline styles per card.
+- Every screen with a chat panel must subscribe to **both** `chat:receive` and `chat:system` (see `room.js`, `gameplay.js`). `tests/client-wiring.test.js` guards this.
 - Last result is persisted to `sessionStorage['uno:lastResult']` by `persistResult(patch)` in `gameplay.js`; the payload passed in the patch wins over `ui.game` (which lags behind the event).
 
 ## Reconnect invariants

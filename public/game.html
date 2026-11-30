@@ -11,11 +11,13 @@
     <link rel="stylesheet" href="/css/animations.css" />
     <link rel="stylesheet" href="/css/game.css" />
     <link rel="stylesheet" href="/css/responsive.css" />
+    <link rel="stylesheet" href="/css/board.css" />
   </head>
   <body class="page page-game">
     <div class="bg-aurora" aria-hidden="true">
       <span></span><span></span><span></span><span></span>
     </div>
+    <div class="ambient" id="ambient" aria-hidden="true"></div>
 
     <div class="game-screen">
       <header class="game-topbar">
@@ -46,7 +48,12 @@
       </section>
 
       <section class="table-center" aria-label="Table">
-        <div class="table-status">
+        <div class="board">
+          <div class="board-rim">
+            <div class="board-felt">
+              <span class="board-stitch" aria-hidden="true"></span>
+              <span class="board-emblem" aria-hidden="true"></span>
+              <div class="table-status">
           <div class="turn-pill" id="turnPill" data-you="false"></div>
           <div class="direction-chip" id="directionChip" data-direction="1">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -57,38 +64,41 @@
           </div>
         </div>
 
-        <div class="piles">
-          <div class="pile-block">
-            <button id="drawPileBtn" class="draw-pile-btn" type="button" aria-label="Draw a card">
-              <div class="pile-stack" id="drawStack"></div>
-            </button>
-            <span class="pile-label">Draw <span class="count" id="drawCount">0</span></span>
-          </div>
+              <div class="piles">
+                <div class="pile-block">
+                  <button id="drawPileBtn" class="draw-pile-btn" type="button" aria-label="Draw a card">
+                    <div class="pile-stack" id="drawStack"></div>
+                  </button>
+                  <span class="pile-label">Draw <span class="count" id="drawCount">0</span></span>
+                </div>
 
-          <div class="timer-ring" id="timerRing" role="timer" aria-label="Turn timer">
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <defs>
-                <linearGradient id="timerGradient" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#35c46a" />
-                  <stop offset="0.55" stop-color="#ffc531" />
-                  <stop offset="1" stop-color="#ff4d5f" />
-                </linearGradient>
-              </defs>
-              <circle class="track" cx="50" cy="50" r="44" />
-              <circle class="progress" cx="50" cy="50" r="44" />
-            </svg>
-            <span class="timer-value">45</span>
-            <span class="timer-label">sec</span>
-          </div>
+                <div class="timer-ring" id="timerRing" role="timer" aria-label="Turn timer">
+                  <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="timerGradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#35c46a" />
+                        <stop offset="0.55" stop-color="#ffc531" />
+                        <stop offset="1" stop-color="#ff4d5f" />
+                      </linearGradient>
+                    </defs>
+                    <circle class="track" cx="50" cy="50" r="44" />
+                    <circle class="progress" cx="50" cy="50" r="44" />
+                  </svg>
+                  <span class="timer-value">45</span>
+                  <span class="timer-label">sec</span>
+                </div>
 
-          <div class="pile-block">
-            <div class="discard-wrap">
-              <div class="color-halo" id="colorHalo"></div>
-              <div class="discard-stack" id="discardStack"></div>
+                <div class="pile-block">
+                  <div class="discard-wrap">
+                    <div class="color-halo" id="colorHalo"></div>
+                    <div class="discard-stack" id="discardStack"></div>
+                  </div>
+                  <span class="pile-label">
+                    Discard <span class="color-chip" id="activeColorChip" data-color="none"></span>
+                  </span>
+                </div>
+              </div>
             </div>
-            <span class="pile-label">
-              Discard <span class="color-chip" id="activeColorChip" data-color="none"></span>
-            </span>
           </div>
         </div>
       </section>

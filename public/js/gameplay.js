@@ -125,6 +125,7 @@ function playerName(playerId) {
 /* ------------------------------------------------------------------ sockets */
 
 function bindSocket() {
+  spawnAmbient();
   socket.on('game:state', (state) => applyState(state));
 
   socket.on('room:state', (state) => {
@@ -309,7 +310,9 @@ function renderPiles(state) {
   }
 
   // Active color halo + chip
-  els.colorHalo.style.setProperty('--halo', `${colorHex(state.activeColor)}66`);
+  const halo = `${colorHex(state.activeColor)}66`;
+  els.colorHalo.style.setProperty('--halo', halo);
+  els.discardStack.style.setProperty('--halo', halo);
   els.activeColor.dataset.color = state.activeColor || 'none';
   els.activeColor.title = state.activeColor ? `Active color: ${state.activeColor}` : 'No active color';
 
@@ -370,6 +373,15 @@ function renderHand(state) {
     }
   }
 
+  const cards = [...els.hand.children].filter((element) => element.dataset.cardId);
+  layoutHand(cards.length);
+  const middle = (cards.length - 1) / 2;
+  cards.forEach((element, index) => {
+    element.style.setProperty('--i', String(index));
+    element.style.setProperty('--n', String(cards.length));
+    element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 2.4)));
+  });
+
   const playable = new Set(state.you.playableCardIds);
   for (const element of els.hand.children) {
     const id = element.dataset.cardId;
@@ -401,6 +413,23 @@ function renderHand(state) {
   } else {
     els.handHint.textContent = '';
   }
+}
+
+/**
+ * Fits the hand into the viewport: wider overlap and smaller cards as the hand
+ * grows, so a 20-card hand never spills off a phone screen.
+ */
+function layoutHand(count) {
+  if (!els.hand) return;
+  const overlap = count <= 5 ? -0.24 : count <= 8 ? -0.4 : count <= 12 ? -0.52 : -0.62;
+  const available = (els.hand.clientWidth || window.innerWidth) - 34;
+  const slots = 1 + Math.max(0, count - 1) * (1 + overlap);
+  const width = slots > 0 ? available / slots : 92;
+  const clamped = Math.max(52, Math.min(104, Math.round(width)));
+  els.hand.style.setProperty('--hand-card-w', `${clamped}px`);
+  els.hand.style.setProperty('--hand-overlap', String(overlap));
+  // a shrinking hand should not stay scrolled sideways
+  if (els.hand.scrollWidth <= els.hand.clientWidth) els.hand.scrollLeft = 0;
 }
 
 function renderYou(state) {
@@ -826,6 +855,34 @@ function showMatchResult(match) {
   els.resultOverlay.hidden = false;
   burstConfetti(3600);
   sound.win();
+}
+
+/* ---------------------------------------------------------------- ambience */
+
+function spawnAmbient() {
+  const layer = document.getElementById('ambient');
+  if (!layer || layer.childElementCount) return;
+  const tints = [
+    'rgba(255, 197, 49, 0.55)',
+    'rgba(61, 123, 255, 0.5)',
+    'rgba(53, 196, 106, 0.45)',
+    'rgba(255, 90, 110, 0.45)',
+    'rgba(255, 255, 255, 0.4)',
+  ];
+  const count = window.innerWidth < 720 ? 10 : 18;
+  for (let index = 0; index < count; index += 1) {
+    const mote = document.createElement('i');
+    const size = 3 + Math.random() * 7;
+    mote.style.left = `${Math.random() * 100}%`;
+    mote.style.bottom = `${Math.random() * 25}%`;
+    mote.style.setProperty('--size', `${size.toFixed(1)}px`);
+    mote.style.setProperty('--tint', tints[index % tints.length]);
+    mote.style.setProperty('--dur', `${(16 + Math.random() * 16).toFixed(1)}s`);
+    mote.style.setProperty('--delay', `${(-Math.random() * 24).toFixed(1)}s`);
+    mote.style.setProperty('--drift', `${(Math.random() * 14 - 7).toFixed(1)}vw`);
+    mote.style.setProperty('--peak', (0.25 + Math.random() * 0.45).toFixed(2));
+    layer.appendChild(mote);
+  }
 }
 
 /* --------------------------------------------------------------------- chat */

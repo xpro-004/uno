@@ -208,8 +208,8 @@
 }
 
 .hand .playing-card {
-  --card-w: clamp(70px, 15.5vw, 104px);
-  margin-left: calc(var(--card-w) * -0.32);
+  --card-w: var(--hand-card-w, clamp(70px, 15.5vw, 104px));
+  margin-left: calc(var(--card-w) * var(--hand-overlap, -0.32));
 }
 
 .hand .playing-card.is-new {

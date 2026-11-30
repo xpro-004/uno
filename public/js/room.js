@@ -215,6 +215,9 @@ function bindSocket() {
     }
   });
 
+  socket.on('chat:receive', (message) => chat.onMessage(message));
+  socket.on('chat:system', (message) => chat.onMessage(message));
+
   socket.on('game:started', () => {
     sound.uno();
     window.location.assign('/game');

@@ -167,6 +167,24 @@ function decorateFloatingCards() {
   });
 }
 
+function decorateHeroFan() {
+  const fan = $('#heroFan');
+  if (!fan) return;
+  const samples = [
+    { id: 'hero-1', color: 'red', type: 'number', value: 7 },
+    { id: 'hero-2', color: 'blue', type: 'skip' },
+    { id: 'hero-3', color: null, type: 'wild' },
+    { id: 'hero-4', color: 'green', type: 'draw2' },
+    { id: 'hero-5', color: 'yellow', type: 'number', value: 4 },
+  ];
+  samples.forEach((card, index) => {
+    const element = createCardElement(card);
+    element.style.setProperty('--i', String(index));
+    element.style.setProperty('--n', String(samples.length));
+    fan.appendChild(element);
+  });
+}
+
 function initResumeBanner() {
   const session = getSession();
   if (!session?.roomCode) return;
@@ -188,6 +206,7 @@ function initResumeBanner() {
 
 function init() {
   decorateFloatingCards();
+  decorateHeroFan();
   initResumeBanner();
   els.name.value = getStoredName();
 
