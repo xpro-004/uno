@@ -5,7 +5,7 @@
 ```bash
 npm install
 npm start                     # http://localhost:3000 (PORT overrides)
-npm test                      # 81 tests: unit + real-socket integration
+npm test                      # 83 tests: unit + real-socket integration
 ```
 
 - `GET /healthz` → `{ status, uptimeSeconds, rooms, players, playing }`; useful to confirm a restart.
@@ -25,6 +25,13 @@ npm test                      # 81 tests: unit + real-socket integration
 - Vanilla ES modules only, no build step. `public/js/gameplay.js` owns the game screen, `room.js` the lobby, `result.js` the results page, `icons.js` the inline SVG icons (`iconMarkup('trophy')`), `cardRenderer.js` the card faces (all SVG, generated from card data).
 - `result.html` links `game.css` because the standings/hero components live there.
 - Last result is persisted to `sessionStorage['uno:lastResult']` by `persistResult(patch)` in `gameplay.js`; the payload passed in the patch wins over `ui.game` (which lags behind the event).
+
+## Reconnect invariants
+
+- Server: `DISCONNECT_DEBOUNCE_MS` (4 s) hides reload flaps; `player:disconnected` only fires after it, and a reconnect inside the window cancels it.
+- Server: resuming a token from a new socket closes the old one with `4001` after a `connection:error` `SESSION_REPLACED`. Do not remove this — it is what stops two tabs from trading the seat.
+- Client: `GameSocket` stops auto-reconnecting on `SESSION_REPLACED` (`closedByUser = true`); `takeOver()` is the explicit way back. `wireOfflineBanner()` in `connection.js` surfaces that state to the player.
+- Engine: `awaitingColor` may be set with `pendingPlay === null` — that is the *opening* wild, where the card is already face up and only the colour is missing. `chooseColor()` handles both shapes.
 
 ## Testing gotchas
 

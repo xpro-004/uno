@@ -87,6 +87,61 @@ export function handleSessionExpiry(socket, { onExpired } = {}) {
   });
 }
 
+/**
+ * Persistent banner for a socket that gave up reconnecting (session taken over
+ * by another tab, or the server went away). Gives the player a way back in
+ * instead of leaving a silently dead table.
+ */
+export function wireOfflineBanner(socket) {
+  let banner = null;
+
+  const ensureBanner = () => {
+    if (banner) return banner;
+    banner = document.createElement('div');
+    banner.className = 'conn-banner';
+    banner.hidden = true;
+    const text = document.createElement('span');
+    text.dataset.connBannerText = '';
+    text.textContent = 'Connection paused.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'conn-banner-action';
+    button.textContent = 'Reconnect';
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      socket.takeOver();
+      setTimeout(() => {
+        button.disabled = false;
+      }, 4000);
+    });
+    banner.append(text, button);
+    document.body.append(banner);
+    return banner;
+  };
+
+  socket.on('status', ({ status }) => {
+    const el = ensureBanner();
+    if (status === 'offline') {
+      el.hidden = false;
+      el.dataset.tone = 'offline';
+      el.querySelector('[data-conn-banner-text]').textContent =
+        'Connection paused — reload or reconnect to rejoin the table.';
+    } else {
+      el.hidden = true;
+    }
+  });
+}
+
+export function wireSessionReplaced(socket) {
+  socket.on('session:replaced', () => {
+    toast(
+      'This room is open in another tab. Close it, or reload here to take over.',
+      'error',
+      8000,
+    );
+  });
+}
+
 export function reportError(error) {
   const message =
     typeof error === 'string'

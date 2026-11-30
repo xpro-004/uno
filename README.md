@@ -166,6 +166,13 @@ Critical actions are idempotent per `requestId`: retrying the same id returns th
 
 The server validates the token against the room, restores the seat, replies with your private hand and the *remaining* turn time. Invalid or expired tokens are rejected with `connection:error`. A seat is held for `RECONNECT_GRACE_SECONDS`; if the host does not return, host role migrates to a connected player.
 
+Client behaviour that keeps a table alive:
+
+- The socket sends `connection:ping` every 25 s and the server pings every 30 s, so idle connections survive proxies that drop silent sockets.
+- A drop is only announced to the table after `DISCONNECT_DEBOUNCE_MS` (4 s), so a quick reload never shows "player left".
+- When the tab wakes up (`visibilitychange`, `focus`, `online`, `pageshow`) and the socket has been silent for more than ~40 s, the client reconnects immediately instead of waiting for the backoff timer.
+- If a *different tab* resumes the same seat, the server replies `SESSION_REPLACED` and closes the stale socket with `4001`. The stale tab stops reconnecting (otherwise the two tabs would kick each other forever) and shows a "Connection paused" banner with a **Reconnect** button that deliberately takes the seat back.
+
 ---
 
 ## Security model

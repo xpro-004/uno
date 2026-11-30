@@ -8,6 +8,8 @@ import {
   clearSession,
   wireConnectionIndicator,
   handleSessionExpiry,
+  wireOfflineBanner,
+  wireSessionReplaced,
   reportError,
 } from './connection.js';
 import { $, toast, initials, colorIndex } from './utils.js';
@@ -271,6 +273,8 @@ async function init() {
   socket = createSocket();
   wireConnectionIndicator(socket);
   handleSessionExpiry(socket);
+  wireSessionReplaced(socket);
+  wireOfflineBanner(socket);
   chat = new ChatUI({ socket, root: els.chatRoot });
   bindUi();
   bindSocket();

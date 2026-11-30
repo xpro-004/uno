@@ -829,3 +829,46 @@ svg {
   font-size: 0.82rem;
   padding: 1rem;
 }
+
+/* ---------- offline banner ---------- */
+.conn-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(92vw, 30rem);
+  padding: 0.65rem 0.75rem 0.65rem 1rem;
+  border-radius: 999px;
+  background: rgba(29, 21, 34, 0.92);
+  border: 1px solid rgba(255, 107, 107, 0.45);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  color: #f7f2ff;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  z-index: 60;
+  backdrop-filter: blur(10px);
+}
+
+.conn-banner[hidden] {
+  display: none;
+}
+
+.conn-banner-action {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  font-weight: 600;
+  color: #14101c;
+  background: linear-gradient(135deg, #ffd166, #ff9f45);
+  cursor: pointer;
+}
+
+.conn-banner-action:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}

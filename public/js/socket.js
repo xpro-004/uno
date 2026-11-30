@@ -20,6 +20,8 @@ export class GameSocket {
     this.reconnectTimer = null;
     this.pingTimer = null;
     this.connectPromise = null;
+    this.lastMessageAt = 0;
+    this.wakeListenersBound = false;
   }
 
   on(type, handler) {
@@ -70,7 +72,9 @@ export class GameSocket {
     this.serverOffset = (ready.serverTime || Date.now()) - Date.now();
     this.readyPayload = ready;
     this.reconnectAttempts = 0;
+    this.lastMessageAt = Date.now();
     this.setStatus('connected');
+    this.bindWakeListeners();
     this.startPing();
     this.emit('ready', ready);
     return ready;
@@ -176,6 +180,7 @@ export class GameSocket {
     } catch {
       return;
     }
+    this.lastMessageAt = Date.now();
     const { type, payload = {}, requestId } = message;
 
     if (type === 'connection:ready' && typeof payload.serverTime === 'number') {
@@ -195,11 +200,22 @@ export class GameSocket {
       }
     }
 
+    // Another tab resumed this seat. Reconnecting from here would kick it back
+    // and the two tabs would trade the session forever, so stop and let the
+    // player decide.
+    if (type === 'connection:error' && payload?.code === 'SESSION_REPLACED') {
+      this.closedByUser = true;
+      this.stopPing();
+    }
+
     this.emit(type, payload, {
       requestId,
       message,
       isHandshake: Boolean(requestId) && requestId === this.handshakeRequestId,
     });
+    if (type === 'connection:error' && payload?.code === 'SESSION_REPLACED') {
+      this.emit('session:replaced', payload);
+    }
     if (type === 'connection:error' && !requestId) this.emit('error', payload);
   }
 
@@ -269,8 +285,65 @@ export class GameSocket {
   startPing() {
     this.stopPing();
     this.pingTimer = setInterval(() => {
+      // A socket can stay OPEN while the network silently dropped it (sleeping
+      // laptop, frozen tab, dead proxy). No inbound traffic for a full cycle
+      // means it is a zombie: close it so auto-reconnect can take over.
+      if (this.lastMessageAt && Date.now() - this.lastMessageAt > 60000) {
+        this.dropSocket();
+        return;
+      }
       this.send('connection:ping', { t: Date.now() });
     }, 25000);
+  }
+
+  dropSocket() {
+    const ws = this.ws;
+    if (!ws) return;
+    try {
+      ws.close();
+    } catch {
+      /* already closing */
+    }
+  }
+
+  // Background tabs get frozen and their socket may be reaped by the network
+  // or the proxy. Come back the moment the user returns instead of waiting for
+  // the reconnect backoff.
+  bindWakeListeners() {
+    if (this.wakeListenersBound || typeof window === 'undefined') return;
+    this.wakeListenersBound = true;
+    const wake = () => {
+      if (this.closedByUser || !this.autoReconnect) return;
+      if (this.isOpen()) {
+        if (this.lastMessageAt && Date.now() - this.lastMessageAt > 60000) this.dropSocket();
+        return;
+      }
+      this.reconnectNow();
+    };
+    window.addEventListener('online', wake);
+    window.addEventListener('focus', wake);
+    window.addEventListener('pageshow', wake);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') wake();
+    });
+  }
+
+  takeOver() {
+    this.closedByUser = false;
+    this.reconnectNow();
+  }
+
+  reconnectNow() {
+    if (this.closedByUser || !this.autoReconnect) return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.connectPromise) return;
+    this.reconnectAttempts = 0;
+    this.connect()
+      .then(() => this.emit('reconnected', {}))
+      .catch(() => this.scheduleReconnect());
   }
 
   stopPing() {

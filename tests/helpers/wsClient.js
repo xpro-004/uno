@@ -34,8 +34,10 @@ export class TestClient {
         }
       }
     });
-    this.ws.on('close', () => {
+    this.ws.on('close', (code, reason) => {
       this.closed = true;
+      this.closeCode = code;
+      this.closeReason = reason?.toString() || '';
     });
   }
 

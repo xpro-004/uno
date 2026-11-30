@@ -9,7 +9,7 @@ import {
 import { SlidingWindowLimiter } from './security/rateLimit.js';
 
 // Small debounce so a page navigation does not spam "disconnected" events.
-const DISCONNECT_DEBOUNCE_MS = 1200;
+const DISCONNECT_DEBOUNCE_MS = 4000;
 
 /**
  * WebSocket transport for the game. Every message is validated, rate limited
@@ -107,7 +107,7 @@ export class GameWebSocketServer {
     ws.on('pong', () => {
       ctx.alive = true;
     });
-    ws.on('close', () => this.onClose(ws));
+    ws.on('close', (code, reason) => this.onClose(ws, code, reason?.toString() || ''));
     ws.on('error', (error) => this.logger.warn({ socketId, error: error.message }, 'socket error'));
 
     this.logger.debug({ socketId }, 'socket connected');
@@ -744,9 +744,13 @@ export class GameWebSocketServer {
     }
   }
 
-  onClose(ws) {
+  onClose(ws, code = 1006, reason = '') {
     const ctx = ws.ctx;
     if (!ctx) return;
+    this.logger.info(
+      { socketId: ctx.socketId, playerId: ctx.playerId, roomCode: ctx.roomCode, code, reason },
+      'socket closed',
+    );
     this.sockets.delete(ctx.socketId);
     this.requestCache.delete(ctx.socketId);
     if (!ctx.playerId) return;

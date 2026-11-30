@@ -324,6 +324,36 @@ test('a disconnected player keeps their seat and can reconnect', async () => {
   }
 });
 
+test('resuming a seat from a second connection replaces the first socket', async () => {
+  const { clients, roomCode, tokens } = await createAndJoin(['Nora', 'Omar']);
+  const [nora] = clients;
+  const second = await newClient('Nora');
+  try {
+    const resumed = await second.request('player:reconnect', {
+      token: tokens.Nora,
+      roomCode,
+    });
+    assert.equal(resumed.type, 'ack', JSON.stringify(resumed.payload));
+    assert.equal(resumed.payload.resumed, true);
+
+    // The stale socket is told why it lost the seat, then closed with 4001 so
+    // the client can stop reconnecting instead of kicking the other tab back.
+    const notice = await nora.waitFor('connection:error', {
+      predicate: (message) => message.payload.code === 'SESSION_REPLACED',
+    });
+    assert.equal(notice.payload.code, 'SESSION_REPLACED');
+    await wait(300);
+    assert.equal(nora.closed, true);
+    assert.equal(nora.closeCode, 4001);
+
+    const room = game.roomManager.getRoom(roomCode);
+    assert.equal(room.players.size, 2, 'replacing a socket must not duplicate the seat');
+  } finally {
+    for (const client of clients) client.close();
+    second.close();
+  }
+});
+
 test('an invalid reconnect token is rejected', async () => {
   const { clients } = await createAndJoin(['Ivy', 'Jack']);
   const stranger = await newClient('Stranger');

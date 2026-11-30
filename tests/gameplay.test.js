@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARD_TYPES } from '../server/game/deck.js';
+import { CARD_TYPES, createDeck } from '../server/game/deck.js';
 import { GameEngine } from '../server/game/engine.js';
 import { handValue } from '../server/game/scoring.js';
 import { createFakeClock, makeCard } from './helpers/fakeClock.js';
@@ -442,4 +442,40 @@ test('invalid actions are rejected', () => {
   assert.equal(engine.playCard('p1', 'nope').error.code, 'CARD_NOT_IN_HAND');
   assert.equal(engine.playCard('p1', engine.hands.get('p1')[0].id).error.code, 'CARD_NOT_PLAYABLE');
   assert.equal(engine.chooseColor('p1', 'purple').error.code, 'INVALID_COLOR');
+});
+
+test('a wild as the opening card lets the first player choose a colour', () => {
+  const clock = createFakeClock();
+  const players = [
+    { id: 'p1', name: 'Player1' },
+    { id: 'p2', name: 'Player2' },
+  ];
+  // Cards are dealt from the end of the deck, so the flip card sits 15th from it.
+  const ordered = createDeck();
+  const flipIndex = ordered.length - 15;
+  const wildIndex = ordered.findIndex((entry) => entry.type === CARD_TYPES.WILD);
+  [ordered[flipIndex], ordered[wildIndex]] = [ordered[wildIndex], ordered[flipIndex]];
+
+  const engine = new GameEngine({
+    players,
+    deps: {
+      now: clock.now,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+      createDeck: () => ordered.map((entry) => ({ ...entry })),
+      shuffle: (cards) => cards,
+    },
+  });
+  engine.startRound();
+  engine.drainEvents();
+
+  const first = engine.currentPlayer();
+  assert.equal(engine.topCard().type, CARD_TYPES.WILD);
+  assert.equal(engine.getStateFor(first.id).you.mustChooseColor, true);
+
+  const chosen = engine.chooseColor(first.id, 'green');
+  assert.equal(chosen.ok, true, JSON.stringify(chosen));
+  assert.equal(engine.activeColor, 'green');
+  assert.equal(engine.getStateFor(first.id).you.mustChooseColor, false);
+  assert.equal(engine.currentPlayer().id, first.id, 'choosing a colour keeps the turn');
 });

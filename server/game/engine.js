@@ -36,6 +36,8 @@ export class GameEngine {
     }
     this.opts = { ...DEFAULT_OPTIONS, ...options };
     this.now = deps.now || (() => Date.now());
+    this.shuffle = deps.shuffle || shuffle;
+    this.createDeck = deps.createDeck || createDeck;
     this.players = players.map((player) => ({ id: player.id, name: player.name }));
 
     this.turnManager = new TurnManager({
@@ -117,7 +119,7 @@ export class GameEngine {
     const top = this.discard[this.discard.length - 1];
     const rest = this.discard.slice(0, -1);
     this.discard = [top];
-    this.deck = shuffle(rest);
+    this.deck = this.shuffle(rest);
     return true;
   }
 
@@ -159,7 +161,7 @@ export class GameEngine {
 
     this.status = 'playing';
     this.roundNumber += 1;
-    this.deck = shuffle(createDeck());
+    this.deck = this.shuffle(this.createDeck());
     this.discard = [];
     this.hands = new Map(this.players.map((player) => [player.id, []]));
     this.direction = 1;
@@ -190,12 +192,12 @@ export class GameEngine {
 
   resolveInitialCard() {
     for (let guard = 0; guard < 200; guard += 1) {
-      if (this.deck.length === 0) this.deck = shuffle(createDeck());
+      if (this.deck.length === 0) this.deck = this.shuffle(this.createDeck());
       const card = this.deck.pop();
       if (card.type === CARD_TYPES.WILD4) {
         // A Wild Draw Four cannot open a round: return it and flip again.
         this.deck.push(card);
-        this.deck = shuffle(this.deck);
+        this.deck = this.shuffle(this.deck);
         continue;
       }
       this.discard.push(card);
@@ -238,7 +240,9 @@ export class GameEngine {
         break;
       }
       case CARD_TYPES.WILD:
+        // The wild is already on the pile, so only the colour is outstanding.
         this.awaitingColor = first.id;
+        this.pendingPlay = null;
         this.emit('chat:system', {
           text: `${first.name} must choose a color for the starting Wild card.`,
           kind: 'info',
@@ -526,10 +530,15 @@ export class GameEngine {
       return fail('NOT_CHOOSING_COLOR', 'You are not choosing a color.');
     }
     const pending = this.pendingPlay;
-    if (!pending) return fail('NO_PENDING_CARD', 'There is no card awaiting a color.');
-
     this.pendingPlay = null;
     this.awaitingColor = null;
+    if (!pending) {
+      // Opening wild: the card is already face up, only the colour was missing.
+      this.activeColor = color;
+      this.emit('state');
+      return { ok: true, color, opening: true };
+    }
+
     this.resolvePlayedCard({
       playerId,
       card: pending.card,
