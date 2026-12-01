@@ -341,7 +341,7 @@
 }
 
 .is-dealing {
-  animation: deal-in 0.52s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  animation: deal-in 0.52s cubic-bezier(0.2, 0.9, 0.25, 1.05) backwards;
   animation-delay: var(--deal-delay, 0ms);
 }
 
@@ -475,5 +475,140 @@
   .anim-shake-table,
   .impact-ring {
     animation: none !important;
+  }
+}
+
+/* A card drawn mid-game flies out of the draw pile into the fan. */
+@keyframes drawn-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4vw, -42vh, 0) scale(0.55) rotate(12deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.hand .playing-card.is-new {
+  animation: drawn-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.05) backwards;
+}
+
+/* A seat that joins mid-lobby pops in. */
+@keyframes seat-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.seat.seat-enter {
+  animation: seat-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* The card that was on top slides under the new one instead of vanishing. */
+@keyframes card-bury {
+  from {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(7deg) scale(0.95) translateY(4px);
+    opacity: 0.32;
+  }
+}
+
+.discard-stack .playing-card.is-buried {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  animation: card-bury 0.32s ease-out both;
+}
+
+/* ==========================================================================
+   Screen transitions (home -> lobby -> game -> result)
+   ========================================================================== */
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes screen-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/*
+ * Only used where cross-document View Transitions are missing. If both ran,
+ * the view-transition snapshot would capture a half-faded body.
+ */
+@supports not (view-transition-name: none) {
+  body {
+    animation: screen-in 0.26s ease-out both;
+  }
+
+  body.is-leaving {
+    animation: screen-out 0.16s ease-in both;
+    pointer-events: none;
+  }
+}
+
+/* Cross-document view transitions (Chrome): a real slide between screens. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: vt-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: vt-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  body.is-leaving {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  .hand .playing-card.is-new,
+  .seat.seat-enter,
+  .discard-stack .playing-card.is-buried {
+    animation: none;
   }
 }

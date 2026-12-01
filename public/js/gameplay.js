@@ -2,6 +2,7 @@
    gameplay.js — live game table: rendering, actions, timer, chat, overlays
    ========================================================================== */
 
+import { navigate } from './nav.js';
 import {
   createSocket,
   getSession,
@@ -17,14 +18,14 @@ import { iconMarkup } from './icons.js';
 import {
   createCardElement,
   createCardBackElement,
-  createMiniHand,
   cardLabel,
   colorHex,
 } from './cardRenderer.js';
 import { TurnTimer } from './timer.js';
 import { ChatUI } from './chat.js';
 import {
-  animatePlay,
+  animatePlaySnapshot,
+  snapshotCard,
   animateDraw,
   animateOpponentPlay,
   slamDiscard,
@@ -39,7 +40,7 @@ import {
 import { sound, installAudioUnlock } from './audio.js';
 
 const session = getSession();
-if (!session?.roomCode) window.location.replace('/');
+if (!session?.roomCode) navigate('/', { replace: true });
 
 const els = {
   roomCode: $('#roomCodeLabel'),
@@ -89,7 +90,6 @@ const ui = {
   game: null,
   room: null,
   myId: null,
-  handSignature: '',
   lastTopCardId: null,
   lastDirection: 1,
   lastRoundKey: null,
@@ -154,7 +154,7 @@ function bindSocket() {
       ui.chatLoaded = true;
     }
     if (state.status === 'waiting') {
-      window.location.replace('/lobby');
+      navigate('/lobby', { replace: true });
     }
   });
 
@@ -224,7 +224,7 @@ function bindSocket() {
   socket.on('player:kicked', () => {
     clearSession();
     toast('You were removed from the room', 'error');
-    setTimeout(() => window.location.replace('/'), 1200);
+    setTimeout(() => navigate('/', { replace: true }), 1200);
   });
 
   socket.on('connection:error', (payload) => {
@@ -237,62 +237,128 @@ function bindSocket() {
 
 /* --------------------------------------------------------------- rendering */
 
-function renderOpponents(state) {
-  const others = state.players.filter((player) => player.id !== ui.myId);
-  els.opponents.innerHTML = '';
+/**
+ * Build one opponent seat. Seats are reused across states (see renderOpponents)
+ * so their animations survive updates and the DOM is not churned several times
+ * per second while computers take their turns.
+ */
+function createSeat(player) {
+  const seat = document.createElement('div');
+  seat.className = 'seat';
+  seat.dataset.playerId = player.id;
 
-  for (const player of others) {
-    const seat = document.createElement('div');
-    seat.className = 'seat';
-    seat.dataset.playerId = player.id;
-    if (player.isCurrent) seat.classList.add('is-current');
-    if (!player.connected) seat.classList.add('is-offline');
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar';
+  seat.appendChild(avatar);
 
-    const avatar = document.createElement('div');
-    avatar.className = 'avatar';
-    avatar.dataset.color = String(colorIndex(player.id));
-    avatar.textContent = initials(player.name);
-    seat.appendChild(avatar);
+  const name = document.createElement('div');
+  name.className = 'seat-name';
+  seat.appendChild(name);
 
-    const name = document.createElement('div');
-    name.className = 'seat-name';
-    name.textContent = player.name;
-    name.title = player.name;
-    seat.appendChild(name);
+  const cards = document.createElement('div');
+  cards.className = 'seat-cards';
+  const mini = document.createElement('div');
+  mini.className = 'mini-hand';
+  const count = document.createElement('span');
+  count.className = 'seat-count';
+  cards.append(mini, count);
+  seat.appendChild(cards);
 
-    const cards = document.createElement('div');
-    cards.className = 'seat-cards';
-    cards.appendChild(createMiniHand(player.cardCount));
-    const count = document.createElement('span');
+  const tags = document.createElement('div');
+  tags.className = 'seat-tags';
+  seat.appendChild(tags);
+
+  const catchBtn = document.createElement('button');
+  catchBtn.type = 'button';
+  catchBtn.className = 'catch-btn';
+  catchBtn.textContent = 'CATCH!';
+  catchBtn.hidden = true;
+  seat.appendChild(catchBtn);
+
+  return seat;
+}
+
+function updateSeat(seat, player, state) {
+  seat.classList.toggle('is-current', Boolean(player.isCurrent));
+  seat.classList.toggle('is-offline', !player.connected);
+
+  const avatar = seat.querySelector('.avatar');
+  avatar.dataset.color = String(colorIndex(player.id));
+  avatar.textContent = initials(player.name);
+
+  const name = seat.querySelector('.seat-name');
+  name.textContent = player.name;
+  name.title = player.name;
+
+  const mini = seat.querySelector('.mini-hand');
+  const count = seat.querySelector('.seat-count');
+  if (count.textContent !== String(player.cardCount)) {
     count.textContent = String(player.cardCount);
-    cards.appendChild(count);
-    seat.appendChild(cards);
+  }
+  const shown = Math.min(player.cardCount, 6);
+  if (mini.children.length !== shown) {
+    mini.innerHTML = '';
+    for (let i = 0; i < shown; i += 1) {
+      const card = document.createElement('span');
+      card.className = 'mini-card';
+      mini.appendChild(card);
+    }
+  }
 
-    const tags = document.createElement('div');
-    tags.className = 'seat-tags';
+  const tags = seat.querySelector('.seat-tags');
+  const tagKey = [
+    player.isBot ? 'cpu' : '',
+    player.isHost ? 'host' : '',
+    player.unoCalled ? 'uno' : '',
+    !player.connected ? 'offline' : '',
+  ].join('|');
+  if (tags.dataset.key !== tagKey) {
+    tags.dataset.key = tagKey;
+    tags.innerHTML = '';
     if (player.isBot) tags.appendChild(badge('CPU', 'badge-cpu'));
     if (player.isHost) tags.appendChild(badge('Host', 'badge-host'));
     if (player.unoCalled) tags.appendChild(badge('UNO', 'badge-uno'));
     if (!player.connected) tags.appendChild(badge('Offline', 'badge-offline'));
-    if (tags.children.length) seat.appendChild(tags);
-
-    if (
-      state.uno &&
-      !state.uno.called &&
-      !state.uno.penalized &&
-      state.uno.playerId === player.id
-    ) {
-      const catchBtn = document.createElement('button');
-      catchBtn.type = 'button';
-      catchBtn.className = 'catch-btn';
-      catchBtn.textContent = 'CATCH!';
-      catchBtn.setAttribute('aria-label', `Catch ${player.name} without UNO`);
-      catchBtn.addEventListener('click', () => catchUno(player.id));
-      seat.appendChild(catchBtn);
-    }
-
-    els.opponents.appendChild(seat);
   }
+
+  const canCatch =
+    Boolean(state.uno) &&
+    !state.uno.called &&
+    !state.uno.penalized &&
+    state.uno.playerId === player.id;
+  const catchBtn = seat.querySelector('.catch-btn');
+  catchBtn.hidden = !canCatch;
+  if (canCatch) catchBtn.setAttribute('aria-label', `Catch ${player.name} without UNO`);
+}
+
+function renderOpponents(state) {
+  const others = state.players.filter((player) => player.id !== ui.myId);
+  const existing = new Map(
+    [...els.opponents.children].map((seat) => [seat.dataset.playerId, seat]),
+  );
+
+  for (const [id, seat] of existing) {
+    if (others.some((player) => player.id === id)) continue;
+    existing.delete(id);
+    seat.remove();
+  }
+
+  others.forEach((player, index) => {
+    let seat = existing.get(player.id);
+    if (!seat) {
+      seat = createSeat(player);
+      seat.classList.add('seat-enter');
+      seat.addEventListener('click', (event) => {
+        if (!event.target.closest('.catch-btn')) return;
+        catchUno(player.id);
+      });
+      existing.set(player.id, seat);
+    }
+    updateSeat(seat, player, state);
+    if (els.opponents.children[index] !== seat) {
+      els.opponents.insertBefore(seat, els.opponents.children[index] || null);
+    }
+  });
 }
 
 function renderPiles(state) {
@@ -313,7 +379,16 @@ function renderPiles(state) {
   // Discard pile
   const top = state.topCard;
   if (top && top.id !== ui.lastTopCardId) {
+    const previousTop = els.discardStack.querySelector('.playing-card');
     els.discardStack.innerHTML = '';
+    // Keep the outgoing card visible for a beat so the pile reads as a stack
+    // instead of the top card teleporting away.
+    if (previousTop) {
+      previousTop.classList.remove('is-slam', 'is-played');
+      previousTop.classList.add('is-buried');
+      els.discardStack.appendChild(previousTop);
+      setTimeout(() => previousTop.remove(), 340);
+    }
     const ghostA = document.createElement('div');
     ghostA.className = 'ghost';
     const ghostB = document.createElement('div');
@@ -375,22 +450,45 @@ function renderStatus(state) {
   els.turnPill.appendChild(text);
 }
 
+/**
+ * Reconcile the hand by card id instead of rebuilding it.
+ *
+ * Rebuilding on every state meant each card was a fresh node, so the
+ * `transition: transform` on `.hand .playing-card` could never run and the fan
+ * snapped to its new shape after every play or draw. Keyed reuse keeps the
+ * nodes alive: only `--i` / `--n` / `--lift` change, and CSS animates the move.
+ */
 function renderHand(state) {
-  const signature = state.you.hand.map((card) => card.id).join(',');
-  const previousIds = new Set(
-    [...els.hand.children].map((element) => element.dataset.cardId).filter(Boolean),
-  );
-
-  if (signature !== ui.handSignature) {
-    ui.handSignature = signature;
-    els.hand.innerHTML = '';
-    for (const card of state.you.hand) {
-      const element = createCardElement(card, { interactive: true });
-      if (!previousIds.has(card.id)) element.classList.add('is-new');
-      element.addEventListener('click', () => onCardClick(card));
-      els.hand.appendChild(element);
-    }
+  const hand = state.you.hand;
+  const existing = new Map();
+  for (const element of els.hand.querySelectorAll('[data-card-id]')) {
+    existing.set(element.dataset.cardId, element);
   }
+  const wanted = new Set(hand.map((card) => card.id));
+
+  // The placeholder must go before the insert loop, and must never pile up.
+  for (const empty of els.hand.querySelectorAll('.hand-empty')) empty.remove();
+
+  for (const [id, element] of existing) {
+    if (wanted.has(id)) continue;
+    existing.delete(id);
+    element.remove();
+  }
+
+  hand.forEach((card, index) => {
+    let element = existing.get(card.id);
+    if (!element) {
+      element = createCardElement(card, { interactive: true });
+      element.classList.add('is-new');
+      element.addEventListener('click', () => onCardClick(element.__card));
+      existing.set(card.id, element);
+    }
+    element.__card = card;
+    // insertBefore reuses the node, so its CSS transition survives the reorder
+    if (els.hand.children[index] !== element) {
+      els.hand.insertBefore(element, els.hand.children[index] || null);
+    }
+  });
 
   const cards = [...els.hand.children].filter((element) => element.dataset.cardId);
   layoutHand(cards.length);
@@ -413,6 +511,10 @@ function renderHand(state) {
     element.classList.toggle('is-disabled', !canPlay);
     element.classList.toggle('is-drawn', state.you.drawnCardId === id);
     element.setAttribute('aria-disabled', String(!canPlay));
+    element.setAttribute(
+      'aria-label',
+      `${cardLabel(element.__card)}${canPlay ? ' — playable' : ''}`,
+    );
   }
 
   if (!state.you.hand.length) {
@@ -701,10 +803,12 @@ function reactToTableChange(previous, state) {
 /* ------------------------------------------------------------------ actions */
 
 async function playCard(cardId, color) {
-  const cardElement = els.hand.querySelector(`[data-card-id="${cardId}"]`);
+  // Snapshot first: the state broadcast may arrive before the ack, which
+  // detaches the node we clicked.
+  const snapshot = snapshotCard(els.hand.querySelector(`[data-card-id="${cardId}"]`));
   try {
     await socket.request('game:play_card', color ? { cardId, color } : { cardId });
-    if (cardElement) animatePlay(cardElement, els.discardStack);
+    animatePlaySnapshot(snapshot, els.discardStack);
   } catch (error) {
     sound.error();
     reportError(error);
@@ -958,7 +1062,7 @@ function showRoundResult(result) {
     els.resultContent.appendChild(waiting);
   }
 
-  actions.appendChild(button('Results', 'btn-ghost', () => window.location.assign('/result')));
+  actions.appendChild(button('Results', 'btn-ghost', () => navigate('/result')));
   actions.appendChild(
     button('View table', 'btn-ghost', () => {
       els.resultOverlay.hidden = true;
@@ -1018,7 +1122,7 @@ function showMatchResult(match) {
       }),
     );
   }
-  actions.appendChild(button('Full results', 'btn-ghost', () => window.location.assign('/result')));
+  actions.appendChild(button('Full results', 'btn-ghost', () => navigate('/result')));
   actions.appendChild(
     button('Leave table', 'btn-ghost', () => {
       leaveTable();
@@ -1090,7 +1194,7 @@ async function leaveTable() {
   }
   clearSession();
   socket.close();
-  window.location.assign('/');
+  navigate('/');
 }
 
 function openSettings() {

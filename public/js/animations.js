@@ -19,13 +19,14 @@ export function buzz(pattern = 12) {
 
 /* ------------------------------------------------------------- card flights */
 
-function flight(fromEl, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = {}) {
-  if (!fromEl || !toEl || reduceMotion()) return;
-  const from = fromEl.getBoundingClientRect();
+function flight(source, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = {}) {
+  if (!source || !toEl || reduceMotion()) return;
+  const snapshot = source.rect ? source : null;
+  const from = snapshot ? snapshot.rect : source.getBoundingClientRect();
   const to = toEl.getBoundingClientRect();
   if (!from.width || !to.width) return;
 
-  const clone = fromEl.cloneNode(true);
+  const clone = snapshot ? snapshot.clone : source.cloneNode(true);
   clone.classList.add('flying-card');
   clone.classList.remove('is-playable', 'is-disabled');
   clone.style.left = `${from.left}px`;
@@ -49,6 +50,28 @@ function flight(fromEl, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = 
 
 export function animatePlay(fromEl, toEl) {
   flight(fromEl, toEl, { rotate: -10, opacity: 0.2 });
+}
+
+/**
+ * Capture a card's position and looks *before* a server round-trip. The state
+ * broadcast can arrive before the ack, which detaches the original node - so
+ * the flight must not depend on it still being in the DOM.
+ */
+export function snapshotCard(element) {
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  if (!rect.width) return null;
+  const clone = element.cloneNode(true);
+  clone.classList.remove('is-playable', 'is-disabled', 'is-drawn', 'is-new', 'is-dealing');
+  return {
+    clone,
+    rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+  };
+}
+
+export function animatePlaySnapshot(snapshot, toEl) {
+  if (!snapshot || !toEl || reduceMotion()) return;
+  flight(snapshot, toEl, { rotate: -10, opacity: 0.2 });
 }
 
 export function animateDraw(fromEl, toEl) {
@@ -123,7 +146,7 @@ export function popCount(element) {
 export function dealIn(elements, { step = 55, from = 'top-left' } = {}) {
   if (reduceMotion() || !elements?.length) return;
   [...elements].forEach((element, index) => {
-    element.classList.remove('is-dealing');
+    element.classList.remove('is-dealing', 'is-new');
     element.style.setProperty('--deal-delay', `${index * step}ms`);
     element.dataset.dealFrom = from;
     void element.offsetWidth;

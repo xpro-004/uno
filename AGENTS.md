@@ -61,8 +61,14 @@ npm test                      # 83 tests: unit + real-socket integration
   Call `installAudioUnlock()` in every page entry; mobile blocks audio until a
   real gesture.
 - `public/js/timer.js` → `onTick(seconds)` fires once per displayed second.
-- Seats are rebuilt on every `room/game:state`, so seat-level animations can be
-  cut short by the next state. Hand cards are only rebuilt when the hand
-  signature changes, so `.is-dealing` sticks.
+- **Never rebuild a list that animates.** `renderHand()` and
+  `renderOpponents()` reconcile by id (`insertBefore` on the existing node).
+  Wiping with `innerHTML = ''` creates fresh nodes, and a fresh node cannot
+  transition from its old position - that is what made the fan snap.
+- Entry animations must use `animation-fill-mode: backwards`, never `both`, or
+  the final keyframe pins `transform` and the card never joins the fan tilt.
+- Screen changes go through `navigate()` from `public/js/nav.js`; it uses
+  cross-document View Transitions where available and a fade elsewhere. Do not
+  call `location.assign/replace` directly.
 - `tests/client-wiring.test.js` guards the whole feel layer statically; keep it
   in sync when renaming those helpers.

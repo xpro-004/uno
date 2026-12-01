@@ -212,9 +212,7 @@
   margin-left: calc(var(--card-w) * var(--hand-overlap, -0.32));
 }
 
-.hand .playing-card.is-new {
-  animation: card-deal 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
+/* Entry animation lives in animations.css (.is-new -> drawn-in). */
 
 .hand .playing-card:first-child {
   margin-left: 0;

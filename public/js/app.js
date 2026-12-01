@@ -2,6 +2,7 @@
    app.js — home screen: name capture, create room, join room
    ========================================================================== */
 
+import { navigate } from './nav.js';
 import {
   createSocket,
   saveSession,
@@ -100,11 +101,11 @@ async function createRoom(bots = 0) {
       const result = await socket.request('room:create', { name: check.name, bots });
       rememberSession(result, check.name);
       sound.play();
-      window.location.assign('/lobby');
+      navigate('/lobby');
     });
   } catch (error) {
     if (error.code === 'ALREADY_IN_ROOM') {
-      window.location.assign('/lobby');
+      navigate('/lobby');
       return;
     }
     showError(error.message || 'Could not create a room.');
@@ -147,11 +148,11 @@ async function joinRoom(event) {
       const result = await socket.request('room:join', { name: check.name, roomCode: code });
       rememberSession(result, check.name);
       sound.play();
-      window.location.assign('/lobby');
+      navigate('/lobby');
     });
   } catch (error) {
     if (error.code === 'ALREADY_IN_ROOM') {
-      window.location.assign('/lobby');
+      navigate('/lobby');
       return;
     }
     showError(error.message || 'Could not join that room.');
@@ -215,7 +216,7 @@ function initResumeBanner() {
   if (!session?.roomCode) return;
   els.resumeBanner.hidden = false;
   els.resumeCode.textContent = session.roomCode;
-  els.resumeBtn.addEventListener('click', () => window.location.assign('/lobby'));
+  els.resumeBtn.addEventListener('click', () => navigate('/lobby'));
   els.resumeLeaveBtn.addEventListener('click', async () => {
     els.resumeLeaveBtn.disabled = true;
     els.resumeLeaveBtn.textContent = 'Leaving…';

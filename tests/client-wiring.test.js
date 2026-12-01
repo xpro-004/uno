@@ -59,3 +59,64 @@ test('every card face has a dedicated sound', async () => {
     assert.match(source, new RegExp(`\\b${name}\\(`), `sound.${name}() must exist`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Motion regressions found by auditing the table update path
+// ---------------------------------------------------------------------------
+
+test('hand is reconciled by card id, never rebuilt', async () => {
+  const src = await read('public/js/gameplay.js');
+  // A wholesale rebuild creates fresh nodes, so the CSS transition on the fan
+  // can never run and every play/draw snaps.
+  assert.ok(!/els\.hand\.innerHTML\s*=\s*''/.test(src), 'hand must not be wiped');
+  assert.match(src, /els\.hand\.insertBefore\(element/);
+  assert.match(src, /element\.__card = card/);
+});
+
+test('seats are reconciled by player id, never rebuilt', async () => {
+  const src = await read('public/js/gameplay.js');
+  assert.ok(!/els\.opponents\.innerHTML\s*=\s*''/.test(src), 'seats must not be wiped');
+  assert.match(src, /function updateSeat\(/);
+  assert.match(src, /els\.opponents\.insertBefore\(seat/);
+});
+
+test('card flights survive a state that arrives before the ack', async () => {
+  const src = await read('public/js/gameplay.js');
+  const snap = src.indexOf('snapshotCard(');
+  const request = src.indexOf("socket.request('game:play_card'");
+  assert.ok(snap > -1 && request > -1 && snap < request, 'snapshot must happen before the request');
+  assert.match(await read('public/js/animations.js'), /export function snapshotCard/);
+});
+
+test('entry animations release their transform so the fan can tilt', async () => {
+  const css = await read('public/css/animations.css');
+  for (const name of ['deal-in', 'drawn-in', 'seat-enter']) {
+    const line = css.split('\n').find((l) => l.includes(`animation: ${name}`));
+    assert.ok(line, `${name} missing`);
+    assert.ok(!/\bboth;/.test(line), `${name} must use backwards, not both`);
+  }
+});
+
+test('every screen change goes through the transition-aware helper', async () => {
+  const nav = await read('public/js/nav.js');
+  assert.match(nav, /export function navigate/);
+  for (const page of ['public/js/app.js', 'public/js/room.js', 'public/js/gameplay.js', 'public/js/connection.js']) {
+    const src = await read(page);
+    assert.match(src, /from '\.\/nav\.js'/, `${page} must import navigate`);
+    assert.ok(!/window\.location\.(assign|replace)\(/.test(src), `${page} bypasses navigate()`);
+  }
+  const css = await read('public/css/animations.css');
+  assert.match(css, /@view-transition/);
+  assert.match(css, /::view-transition-new\(root\)/);
+});
+
+test('the discard pile keeps the previous card instead of cutting', async () => {
+  const src = await read('public/js/gameplay.js');
+  assert.match(src, /is-buried/);
+  assert.match(await read('public/css/animations.css'), /@keyframes card-bury/);
+});
+
+test('the empty-hand placeholder never piles up', async () => {
+  const src = await read('public/js/gameplay.js');
+  assert.match(src, /querySelectorAll\('\.hand-empty'\)\)\s*empty\.remove\(\)/);
+});

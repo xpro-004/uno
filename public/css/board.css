@@ -600,7 +600,8 @@
     rotate(calc((var(--i) - (var(--n) - 1) / 2) * var(--fan-step) + var(--jitter, 0deg)));
   margin-left: calc(-1 * var(--card-w, 84px) * 0.32);
   transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.22s ease,
     box-shadow 0.22s ease;
 }

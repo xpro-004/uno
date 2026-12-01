@@ -2,6 +2,7 @@
    connection.js — session storage + socket bootstrap shared by all pages
    ========================================================================== */
 
+import { navigate } from './nav.js';
 import { GameSocket } from './socket.js';
 import { setConnectionIndicator, toast } from './utils.js';
 
@@ -83,7 +84,7 @@ export function handleSessionExpiry(socket, { onExpired } = {}) {
       return;
     }
     toast(payload.message || 'Your session has ended. Returning home…', 'error');
-    setTimeout(() => window.location.replace('/'), 1400);
+    setTimeout(() => navigate('/', { replace: true }), 1400);
   });
 }
 
