@@ -18,6 +18,8 @@ cp .env.example .env      # optional, defaults are production-sane
 npm start                 # http://localhost:3000
 ```
 
+Docker instead? `docker build -t uno-game . && docker run -p 3000:3000 uno-game` — see [Docker](#docker).
+
 Open the site in **two different browsers** (or a normal + private window), then:
 
 1. Enter a name → **Create private room**
@@ -129,6 +131,8 @@ A CPU is just another seat on the server:
 ## Project layout
 
 ```
+Dockerfile            multi-stage image (deps -> test -> runtime), non-root, healthcheck
+.dockerignore
 public/
   index.html  lobby.html  game.html  result.html
   css/        global, home, lobby, game, cards, animations, responsive
@@ -280,6 +284,49 @@ Restart=always
 ```
 
 ---
+
+## Docker
+
+The image is multi-stage: production dependencies only, no dev tools, no root.
+
+```bash
+# build (about 260 MB, node:24-alpine base)
+docker build -t uno-game .
+
+# run
+docker run -d --name uno -p 3000:3000 \
+  -e NODE_ENV=production \
+  -e ALLOWED_ORIGINS=https://uno.example.com \
+  --restart unless-stopped \
+  uno-game
+```
+
+Open http://localhost:3000. The container:
+
+- runs as the unprivileged `node` user (uid 1000),
+- honours `PORT` (default `3000`) and every variable from `.env.example`,
+- ships a `HEALTHCHECK` that probes `GET /healthz` (no curl needed),
+- stops gracefully on `SIGTERM` (in-flight sockets close, process exits clean).
+
+Useful commands:
+
+```bash
+docker logs -f uno            # structured JSON logs
+docker exec uno id            # uid=1000(node)
+curl localhost:3000/healthz   # {"status":"ok",...}
+docker stop uno               # SIGTERM -> clean shutdown
+```
+
+Run the test suite inside the image (133 tests, dev dependencies included):
+
+```bash
+docker build --target test -t uno-game:test .
+docker run --rm uno-game:test npm test
+```
+
+Behind a reverse proxy, pass the same `ALLOWED_ORIGINS` you serve from, and make
+sure the proxy forwards the `Upgrade` header (see the nginx snippet above). One
+container = one process; do not scale it horizontally without sticky sessions.
 
 ## Known limitations
 

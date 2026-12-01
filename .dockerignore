@@ -1,0 +1,13 @@
+node_modules
+npm-debug.log*
+.git
+.gitignore
+.agent_tmp
+*.log
+.env
+.env.local
+coverage
+public/*.zip
+AGENTS.md
+Dockerfile
+.dockerignore
