@@ -138,6 +138,11 @@ export class Room {
     return null;
   }
 
+  /** Humans still on the socket — a room made only of offline seats is dead. */
+  playersOnline() {
+    return this.playerList().filter((player) => !player.isBot && player.connected);
+  }
+
   playerList() {
     return [...this.players.values()].sort((a, b) => a.seat - b.seat);
   }

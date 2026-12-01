@@ -218,3 +218,51 @@ test('the fan leaves room for the tilt and the hint', async () => {
   assert.match(css, /\.hand \.playing-card \{[\s\S]{0,900}?bottom: \d+px/, 'cards must be lifted inside the fan box');
   assert.match(css, /--fan:/, 'the resting pose needs one variable');
 });
+
+/* ------------------------------------------------------------------ paint guard */
+
+const cssFiles = ['global.css', 'home.css', 'lobby.css', 'game.css', 'cards.css', 'board.css', 'animations.css', 'responsive.css'];
+
+test('no keyframe animation animates a paint property', async () => {
+  // An animated filter/box-shadow repaints the element every frame. That is
+  // what made the urgent timer and the colour halo cost frames on phones.
+  for (const file of cssFiles) {
+    const css = await read(`public/css/${file}`);
+    for (const block of css.matchAll(/@keyframes\s+([\w-]+)\s*\{([\s\S]*?)\n\}/g)) {
+      const [, name, body] = block;
+      assert.ok(
+        !/(^|[\s;{])(filter|backdrop-filter|box-shadow|border-width|letter-spacing)\s*:/.test(body),
+        `${file}: @keyframes ${name} animates a paint property`,
+      );
+    }
+  }
+});
+
+test('no backdrop-filter over the animated table background', async () => {
+  const board = await read('public/css/board.css');
+  assert.ok(!/backdrop-filter/.test(board), 'board.css must not blur its own backdrop');
+});
+
+test('the colour halo is static and the timer ring draws no filter', async () => {
+  const board = await read('public/css/board.css');
+  const halo = board.match(/\.color-halo\s*\{[\s\S]*?\n\}/)[0];
+  assert.ok(!/animation:/.test(halo), 'a looping halo recalculates style every frame');
+  assert.ok(!/filter:/.test(halo), 'a blurred halo cannot be composited');
+  const ring = board.match(/^\.timer-ring\s*\{[\s\S]*?\n\}/m)[0];
+  assert.ok(!/filter:/.test(ring), 'a filter on the ring re-rasterises every tick');
+});
+
+test('removing a player takes two taps', async () => {
+  const room = await read('public/js/room.js');
+  assert.match(room, /if \(!armed\)/, 'the kick button must arm before it removes');
+  assert.match(room, /is-armed/, 'the armed state must be visible');
+});
+
+test('the hand layout reads before it writes', async () => {
+  const source = await read('public/js/gameplay.js');
+  const renderHand = source.match(/function renderHand\(state\)\s*\{[\s\S]*?\n\}/)[0];
+  const firstWrite = renderHand.search(/setVar\(|style\.setProperty|classList\.(add|toggle)/);
+  const layoutCall = renderHand.indexOf('layoutHand(');
+  assert.ok(layoutCall > 0 && layoutCall < firstWrite, 'hand geometry must be read before the DOM is touched');
+  assert.match(source, /function setVar\(/, 'custom properties are written through a change-checking helper');
+});

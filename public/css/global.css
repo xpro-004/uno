@@ -841,7 +841,7 @@ svg {
   font-size: 0.82rem;
   line-height: 1.35;
   z-index: 60;
-  backdrop-filter: blur(10px);
+  /* solid enough that a backdrop blur bought nothing but a per-frame resample */
 }
 
 .conn-banner[hidden] {

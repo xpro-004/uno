@@ -374,8 +374,11 @@ test('host migration happens when the host leaves the lobby', async () => {
   try {
     const lobby = kim.latestLobby();
     const kimId = lobby.you.id;
-    kim.close();
+    // Leaving is explicit; a bare socket drop keeps the role for a while so a
+    // phone that blinks out does not lose host (see seat-policy.test.js).
+    const left = kim.request('room:leave', {});
     const hostChanged = await liam.waitFor('room:host_changed', { timeout: 6000 });
+    await left;
     assert.notEqual(hostChanged.payload.hostId, kimId);
     const updated = liam.latestLobby();
     assert.equal(updated.hostId, hostChanged.payload.hostId);

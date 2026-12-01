@@ -125,10 +125,10 @@ async function addComputer() {
   }
 }
 
-async function kickPlayer(playerId) {
+async function kickPlayer(playerId, name) {
   try {
     await socket.request('room:kick', { playerId });
-    toast('Player removed', 'success');
+    toast(`${name} was removed`, 'success');
   } catch (error) {
     reportError(error);
   }
@@ -167,19 +167,38 @@ function renderPlayerRow(player, state) {
   sub.appendChild(dot);
   const statusText = document.createElement('span');
   if (player.isBot) statusText.textContent = 'Computer';
-  else statusText.textContent = player.connected ? 'Ready' : 'Disconnected';
+  else statusText.textContent = player.connected ? 'Ready' : 'Offline — seat held';
   sub.appendChild(statusText);
   main.appendChild(sub);
   row.appendChild(main);
 
   if (state.you?.isHost && player.id !== state.you.id) {
+    // Two taps: the button arms itself for a few seconds and only then removes.
+    // A single stray thumb tap next to the row used to eject the player.
     const kick = document.createElement('button');
     kick.type = 'button';
     kick.className = 'kick-btn';
     kick.title = `Remove ${player.name}`;
-    kick.setAttribute('aria-label', `Remove ${player.name}`);
+    kick.setAttribute('aria-label', `Remove ${player.name} — tap twice to confirm`);
     kick.textContent = '✕';
-    kick.addEventListener('click', () => kickPlayer(player.id));
+    let armed = false;
+    let disarm = null;
+    kick.addEventListener('click', () => {
+      if (!armed) {
+        armed = true;
+        kick.classList.add('is-armed');
+        kick.textContent = 'Remove?';
+        toast(`Tap again to remove ${player.name}`, 'info', 3000);
+        disarm = setTimeout(() => {
+          armed = false;
+          kick.classList.remove('is-armed');
+          kick.textContent = '✕';
+        }, 3000);
+        return;
+      }
+      clearTimeout(disarm);
+      kickPlayer(player.id, player.name);
+    });
     row.appendChild(kick);
   }
 

@@ -220,7 +220,8 @@
   pointer-events: none;
   transition: transform 0.38s cubic-bezier(0.33, 0.1, 0.25, 1), opacity 0.38s ease;
   will-change: transform, opacity;
-  box-shadow: 0 18px 36px rgba(2, 6, 23, 0.55);
+  /* cheaper blur: this layer is rasterised at rest, then scaled by the GPU */
+  box-shadow: 0 8px 16px rgba(2, 6, 23, 0.5);
 }
 
 /* Turn indicator ring around the active seat. */
@@ -255,21 +256,20 @@
    ========================================================================== */
 
 /* Card landing on the discard pile */
+/* The slam used to animate filter: brightness(), which repaints the card and
+ * its shadow on every frame. A white overlay flashing on opacity composites. */
 @keyframes card-slam {
   0% {
     transform: translateY(-22px) scale(1.2) rotate(-7deg);
-    filter: brightness(1.55);
   }
   45% {
     transform: translateY(3px) scale(0.94) rotate(2deg);
-    filter: brightness(1.15);
   }
   70% {
     transform: translateY(-2px) scale(1.03) rotate(-1deg);
   }
   100% {
     transform: translateY(0) scale(1) rotate(0deg);
-    filter: brightness(1);
   }
 }
 
@@ -278,16 +278,15 @@
 }
 
 /* Shockwave ring for action cards */
+/* Border width is a layout property; scaling the ring is free. */
 @keyframes impact-expand {
   0% {
     transform: scale(0.45);
     opacity: 0.75;
-    border-width: 3px;
   }
   100% {
     transform: scale(2.4);
     opacity: 0;
-    border-width: 1px;
   }
 }
 
@@ -365,20 +364,30 @@
   }
 }
 
-/* Seat turn pulse */
+/* Seat turn pulse: an expanding ring element instead of an animated
+ * box-shadow, so the pulse composites instead of repainting the seat. */
 @keyframes seat-turn-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.55);
-  }
-  70% {
-    box-shadow: 0 0 0 12px rgba(255, 197, 49, 0);
+    transform: scale(0.85);
+    opacity: 0.55;
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0);
+    transform: scale(1.35);
+    opacity: 0;
   }
 }
 
 .seat.turn-pulse {
+  position: relative;
+}
+
+.seat.turn-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 197, 49, 0.85);
+  pointer-events: none;
   animation: seat-turn-pulse 0.85s ease-out;
 }
 

@@ -188,7 +188,6 @@
   border-radius: 50%;
   background: radial-gradient(circle, var(--halo, rgba(255, 255, 255, 0.35)), transparent 68%);
   opacity: 0.75;
-  filter: blur(6px);
   transition: background 0.4s ease;
   pointer-events: none;
   z-index: 0;
@@ -326,4 +325,16 @@
 
 .direction-chip[data-direction="-1"] svg {
   transform: scaleX(-1);
+}
+
+/* Flash of the landing card: pure opacity, no filter. */
+.discard-stack .playing-card.is-slam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+  opacity: 0;
+  animation: slam-flash 0.3s ease-out;
+  pointer-events: none;
 }

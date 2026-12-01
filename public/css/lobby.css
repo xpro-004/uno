@@ -342,3 +342,15 @@
 #addBotBtn {
   white-space: nowrap;
 }
+
+/* Armed (first tap) state of the host's remove button. */
+.kick-btn.is-armed {
+  padding: 0 0.6rem;
+  min-width: auto;
+  width: auto;
+  border-radius: 999px;
+  background: rgba(255, 77, 95, 0.9);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}

@@ -39,6 +39,12 @@ export const config = {
     idleTimeoutMs: int('ROOM_IDLE_TIMEOUT_MINUTES', 120, { min: 1, max: 1440 }) * 60_000,
     maxRooms: int('MAX_ROOMS', 500, { min: 1, max: 100_000 }),
     reconnectGraceMs: int('RECONNECT_GRACE_SECONDS', 120, { min: 10, max: 3600 }) * 1000,
+    // How long a disconnected host keeps the role before it moves to someone
+    // who is still connected. Short socket blips never trigger it.
+    hostHandoverMs: int('HOST_HANDOVER_SECONDS', 30, { min: 5, max: 600 }) * 1000,
+    // Small delay before a closed socket counts as "this player is away", so a
+    // page handoff (join socket -> lobby socket) is not reported as a dropout.
+    disconnectDebounceMs: int('DISCONNECT_DEBOUNCE_MS', 4000, { min: 0, max: 30_000 }),
   },
 
   security: {

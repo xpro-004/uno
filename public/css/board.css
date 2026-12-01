@@ -70,7 +70,6 @@
 }
 
 .conn-indicator {
-  backdrop-filter: blur(10px);
 }
 
 /* ----------------------------------------------------------------- seats */
@@ -323,7 +322,6 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #dfe9ff;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(6px);
 }
 
 .turn-pill[data-you="true"] {
@@ -438,22 +436,26 @@
   position: absolute;
   inset: -34%;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--halo, rgba(255, 255, 255, 0.2)) 0%, transparent 68%);
-  filter: blur(12px);
+  /* the gradient is the blur: a filter here re-rasters the halo whenever it is
+   * transformed, and halo-pulse animates transform */
+  background: radial-gradient(
+    circle,
+    var(--halo, rgba(255, 255, 255, 0.2)) 0%,
+    transparent 62%
+  );
   opacity: 0.85;
   transition: background 0.4s ease;
   pointer-events: none;
-  animation: halo-pulse 4.5s ease-in-out infinite;
 }
 
+/* Opacity only: scaling a radial-gradient disc re-running the animation does
+ * not composite, so Chrome recalculates style for it every frame. */
 @keyframes halo-pulse {
   0%,
   100% {
-    transform: scale(0.94);
-    opacity: 0.7;
+    opacity: 0.62;
   }
   50% {
-    transform: scale(1.06);
     opacity: 0.95;
   }
 }
@@ -461,7 +463,10 @@
 /* timer: bigger, glowing, colour shifts with urgency */
 .timer-ring {
   --ring-size: clamp(76px, 15vw, 108px);
-  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.55));
+  /* A filter here re-rasterises the whole ring surface on every countdown tick.
+   * A plain shadow paints once and stays. */
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+  border-radius: 50%;
 }
 
 .timer-ring .track {
@@ -483,13 +488,15 @@
   animation: timer-alarm 1s ease-in-out infinite;
 }
 
+/* A blurred drop-shadow in a loop re-rasterises the ring and its shadow every
+ * frame. The alarm now pulses the ring's own opacity, which composites. */
 @keyframes timer-alarm {
   0%,
   100% {
-    filter: drop-shadow(0 0 0 rgba(255, 77, 95, 0));
+    opacity: 1;
   }
   50% {
-    filter: drop-shadow(0 0 18px rgba(255, 77, 95, 0.85));
+    opacity: 0.55;
   }
 }
 
@@ -529,10 +536,9 @@
   margin: -0.1rem auto 0.15rem;
   padding: 0.16rem 0.7rem;
   border-radius: 999px;
-  background: rgba(3, 7, 16, 0.55);
+  background: rgba(3, 7, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 0.72rem;
-  backdrop-filter: blur(6px);
 }
 
 .you-area #handHint:empty {
@@ -613,8 +619,8 @@
   /* keep fan pose, lift a bit, and sit above non-playable siblings */
   transform: translate(var(--tx), calc((var(--lift, 0) - 11) * 1px)) rotate(var(--rot));
   box-shadow:
-    0 14px 22px rgba(2, 6, 23, 0.5),
-    0 0 12px rgba(255, 255, 255, 0.22);
+    0 9px 14px rgba(2, 6, 23, 0.5),
+    0 0 7px rgba(255, 255, 255, 0.2);
 }
 
 .hand .playing-card.is-playable:hover,
@@ -622,8 +628,8 @@
   transform: translate(var(--tx), -20px) rotate(0deg) scale(1.07);
   z-index: calc(var(--z) + 100);
   box-shadow:
-    0 20px 32px rgba(2, 6, 23, 0.55),
-    0 0 18px rgba(255, 255, 255, 0.35);
+    0 14px 20px rgba(2, 6, 23, 0.55),
+    0 0 10px rgba(255, 255, 255, 0.3);
 }
 
 .hand .playing-card.is-playable:active {
@@ -917,14 +923,15 @@
   }
 }
 
+/* Tracking used to animate, which relayouts the banner text every frame. */
 @keyframes turn-banner-text {
   0% {
     transform: scale(0.6) rotate(-4deg);
-    letter-spacing: 0.4em;
+    opacity: 0.2;
   }
   35% {
     transform: scale(1.06) rotate(0deg);
-    letter-spacing: 0.06em;
+    opacity: 1;
   }
   70% {
     transform: scale(1) rotate(0deg);

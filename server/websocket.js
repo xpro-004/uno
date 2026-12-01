@@ -9,7 +9,6 @@ import {
 import { SlidingWindowLimiter } from './security/rateLimit.js';
 
 // Small debounce so a page navigation does not spam "disconnected" events.
-const DISCONNECT_DEBOUNCE_MS = 4000;
 
 /**
  * WebSocket transport for the game. Every message is validated, rate limited
@@ -28,6 +27,7 @@ export class GameWebSocketServer {
     this.socketIdByPlayer = new Map(); // playerId -> socketId
     this.pendingDisconnects = new Map(); // playerId -> timeout
     this.graceTimers = new Map(); // playerId -> timeout
+    this.hostTimers = new Map(); // playerId -> timeout (delayed host handover)
     this.requestCache = new Map(); // socketId -> Map(requestId -> cached response)
 
     this.wss = new WebSocketServer({
@@ -774,6 +774,11 @@ export class GameWebSocketServer {
       clearTimeout(grace);
       this.graceTimers.delete(playerId);
     }
+    const host = this.hostTimers.get(playerId);
+    if (host) {
+      clearTimeout(host);
+      this.hostTimers.delete(playerId);
+    }
   }
 
   onClose(ws, code = 1006, reason = '') {
@@ -807,7 +812,7 @@ export class GameWebSocketServer {
       if (!currentPlayer) return;
       if (this.socketIdByPlayer.has(player.id)) return; // reconnected in time
       this.markDisconnected(currentRoom, currentPlayer);
-    }, DISCONNECT_DEBOUNCE_MS);
+    }, this.config.rooms.disconnectDebounceMs);
     timer.unref?.();
     this.pendingDisconnects.set(player.id, timer);
   }
@@ -825,12 +830,24 @@ export class GameWebSocketServer {
     });
     room.addSystemMessage(`${player.name} disconnected.`, 'leave');
 
-    // Host role moves to a connected player right away; the disconnected player
-    // keeps their seat and hand for the reconnect grace period.
-    if (room.hostId === player.id) {
-      const next = room.transferHost();
-      if (next) room.engine?.updatePlayerMeta(next.id, { isHost: true });
-      this.announceHost(room);
+    // A 4 second socket blip must not cost the host their role: the handover is
+    // scheduled, and a reconnect inside the window calls it off.
+    if (room.hostId === player.id && !this.hostTimers.has(player.id)) {
+      const timer = setTimeout(() => {
+        this.hostTimers.delete(player.id);
+        const liveRoom = this.roomManager.getRoom(room.code);
+        if (!liveRoom || liveRoom.hostId !== player.id) return;
+        const returning = liveRoom.getPlayer(player.id);
+        if (returning?.connected) return;
+        const next = liveRoom.transferHost();
+        if (!next) return;
+        liveRoom.engine?.updatePlayerMeta(next.id, { isHost: true });
+        liveRoom.addSystemMessage(`${next.name} is now the host.`, 'info');
+        this.announceHost(liveRoom);
+        this.broadcastLobbyState(liveRoom);
+      }, this.config.rooms.hostHandoverMs);
+      timer.unref?.();
+      this.hostTimers.set(player.id, timer);
     }
 
     room.sendGameState();
@@ -851,22 +868,32 @@ export class GameWebSocketServer {
     player.abandoned = true;
 
     if (room.status === 'waiting') {
-      const wasHost = room.hostId === playerId;
-      room.removePlayer(playerId);
-      this.sessionManager.revokePlayer(playerId, room.code);
+      // Keep the seat. Dropping a player after two offline minutes is what made
+      // friends vanish from a lobby while they were swapping numbers in another
+      // app. The host can remove them explicitly, and the idle-room sweep still
+      // reclaims rooms nobody came back to.
+      const connected = room.playersOnline();
+      if (!connected.length) {
+        this.roomManager.deleteRoom(room.code);
+        this.sessionManager.revokePlayer(playerId, room.code);
+        return;
+      }
       room.addSystemMessage(
-        `${player.name} was removed after the reconnect grace period.`,
+        `${player.name} is offline — seat held. The host can remove them.`,
         'leave',
       );
       this.broadcastToRoom(room, 'player:left', {
         playerId,
         name: player.name,
-        reason: 'abandoned',
+        reason: 'offline',
       });
-      if (wasHost) this.announceHost(room);
-      if (room.isEmpty()) {
-        this.roomManager.deleteRoom(room.code);
-        return;
+      if (room.hostId === playerId) {
+        const next = room.transferHost();
+        if (next) {
+          room.engine?.updatePlayerMeta(next.id, { isHost: true });
+          room.addSystemMessage(`${next.name} is now the host.`, 'info');
+          this.announceHost(room);
+        }
       }
       this.broadcastLobbyState(room);
       return;

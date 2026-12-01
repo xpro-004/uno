@@ -75,10 +75,26 @@ export function wireConnectionIndicator(socket, element = document.getElementByI
  * server-initiated errors (no requestId) so join failures still surface inline.
  */
 export function handleSessionExpiry(socket, { onExpired } = {}) {
-  socket.on('connection:error', (payload, meta) => {
+  socket.on('connection:error', async (payload, meta) => {
     if (meta?.requestId && !meta.isHandshake) return;
     if (!['INVALID_SESSION', 'ROOM_NOT_FOUND', 'PLAYER_NOT_FOUND'].includes(payload.code)) return;
+    const previous = getSession();
     clearSession();
+    // A seat can expire while a phone sleeps. Re-join the same room with the
+    // stored name instead of dumping the player on the home screen.
+    if (previous?.roomCode && previous?.name) {
+      try {
+        const result = await socket.request('room:join', {
+          name: previous.name,
+          roomCode: previous.roomCode,
+        });
+        saveSession({ ...result, name: previous.name });
+        toast('Rejoined your room', 'success');
+        return;
+      } catch {
+        /* fall through to the normal expiry path */
+      }
+    }
     if (onExpired) {
       onExpired(payload);
       return;

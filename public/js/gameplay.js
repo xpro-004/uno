@@ -465,6 +465,9 @@ function renderHand(state) {
     existing.set(element.dataset.cardId, element);
   }
   const wanted = new Set(hand.map((card) => card.id));
+  // Read layout before any DOM writes so the browser does not need a forced
+  // reflow for every insert.
+  const geometry = layoutHand(hand.length);
 
   // The placeholder must go before the insert loop, and must never pile up.
   for (const empty of els.hand.querySelectorAll('.hand-empty')) empty.remove();
@@ -490,25 +493,25 @@ function renderHand(state) {
   });
 
   const cards = [...els.hand.children].filter((element) => element.dataset.cardId);
-  const { width, overlap } = layoutHand(cards.length);
+  const { width, overlap } = geometry;
   const step = width * (1 + overlap);
   const middle = (cards.length - 1) / 2;
   const playable = new Set(state.you.playableCardIds);
 
   cards.forEach((element, index) => {
-    element.style.setProperty('--i', String(index));
-    element.style.setProperty('--n', String(cards.length));
-    element.style.setProperty('--x', String(Math.round((index - middle) * step)));
+    setVar(element, '--i', index);
+    setVar(element, '--n', cards.length);
+    setVar(element, '--x', Math.round((index - middle) * step));
     // Slightly stronger arc so the fan reads more clearly
-    element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 3.2)));
+    setVar(element, '--lift', Math.round(Math.abs(index - middle) * 3.2));
     // Base z-index from left→right; playable cards get a large boost so they
     // always sit on top of neighbours and receive the correct tap.
     const canPlay = playable.has(element.dataset.cardId);
     const z = index + 1 + (canPlay ? 40 : 0);
-    element.style.setProperty('--z', String(z));
+    setVar(element, '--z', z);
     if (!element.dataset.jitter) {
       element.dataset.jitter = (Math.random() * 1.8 - 0.9).toFixed(2);
-      element.style.setProperty('--jitter', `${element.dataset.jitter}deg`);
+      setVar(element, '--jitter', `${element.dataset.jitter}deg`);
     }
   });
 
@@ -553,6 +556,17 @@ function renderHand(state) {
  * Fits the hand into the viewport: controlled overlap and smaller cards as the
  * hand grows. Overlap is capped so cards stay distinguishable and tappable.
  */
+/**
+ * Writing a custom property invalidates style for the element and its subtree.
+ * A state push touches every card, so most writes would be no-ops that still
+ * cost a recalculation - compare first (reading inline style is free).
+ */
+function setVar(element, name, value) {
+  const next = String(value);
+  if (element.style.getPropertyValue(name) === next) return;
+  element.style.setProperty(name, next);
+}
+
 function layoutHand(count) {
   // Less aggressive overlap than before — keeps each card's visible strip wide
   // enough for reliable touch targets even at 15+ cards.
@@ -575,8 +589,8 @@ function layoutHand(count) {
   const width = slots > 0 ? available / slots : 92;
   const minW = count > 14 ? 48 : count > 10 ? 54 : 58;
   const clamped = Math.max(minW, Math.min(104, Math.round(width)));
-  els.hand.style.setProperty('--hand-card-w', `${clamped}px`);
-  els.hand.style.setProperty('--hand-overlap', String(overlap));
+  setVar(els.hand, '--hand-card-w', `${clamped}px`);
+  setVar(els.hand, '--hand-overlap', overlap);
   return { width: clamped, overlap };
 }
 
@@ -730,11 +744,14 @@ function flashTurnBanner() {
 }
 
 function nudgeHand() {
-  els.hand.classList.remove('is-my-turn');
-  void els.hand.offsetWidth;
-  els.hand.classList.add('is-my-turn');
-  setTimeout(() => els.hand.classList.remove('is-my-turn'), 900);
+  if (els.hand.classList.contains('is-my-turn')) {
+    clearTimeout(nudgeHand.timer);
+  } else {
+    els.hand.classList.add('is-my-turn');
+  }
+  nudgeHand.timer = setTimeout(() => els.hand.classList.remove('is-my-turn'), 900);
 }
+
 
 /**
  * Turns the difference between two server states into motion and sound, so

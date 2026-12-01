@@ -114,3 +114,34 @@ Rules that keep it there (each one was worth a measurable regression):
   call `location.assign/replace` directly.
 - `tests/client-wiring.test.js` guards the whole feel layer statically; keep it
   in sync when renaming those helpers.
+
+## Rendering budget (hard rules)
+
+- **No keyframe animation may animate a paint or layout property.** That means
+  no `filter`, `backdrop-filter`, `box-shadow`, `border-width` or
+  `letter-spacing` inside `@keyframes` — animate `transform` and `opacity` only.
+  `tests/client-wiring.test.js` fails the build otherwise.
+- **No `backdrop-filter` in `board.css`.** The felt background animates, so every
+  blurred surface re-samples its backdrop each frame. Use a solid tint instead.
+- **`.color-halo` stays static** (a `radial-gradient` is already soft). A looping
+  halo costs a style recalculation per frame; measure with
+  `Performance.getMetrics().RecalcStyleCount` and keep idle recalc under ~30/s.
+- **The timer ring draws no `filter`** — a filter there re-rasterises the whole
+  ring surface on every countdown tick.
+- Custom properties are written through `setVar()` in `gameplay.js`, which skips
+  no-op writes (a write invalidates the element's subtree).
+
+## Seat policy (rooms)
+
+- A player who drops in a **waiting** room keeps their seat: `connected: false`,
+  label "Offline — seat held", removed only by the host or by the idle-room
+  sweep. Never remove waiting players on the reconnect grace timer; that is what
+  made friends vanish from a lobby while they were switching apps.
+- Mid-game abandonment still follows `RECONNECT_GRACE_SECONDS` (default 120s).
+- The host role survives a short socket blip: it moves only after
+  `HOST_HANDOVER_SECONDS` (default 30s), and an explicit `room:leave` transfers
+  it immediately.
+- `DISCONNECT_DEBOUNCE_MS` (default 4000) delays "this player is away" so the
+  join-to-lobby socket handoff is not reported as a dropout.
+- Removing a player is a two-tap action in the lobby (`✕` → `Remove?` → removed)
+  with a 3s disarm window.
