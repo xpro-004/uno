@@ -218,8 +218,9 @@
   position: fixed;
   z-index: 200;
   pointer-events: none;
-  transition: transform 0.42s cubic-bezier(0.5, 0, 0.75, 0), opacity 0.42s ease;
+  transition: transform 0.38s cubic-bezier(0.33, 0.1, 0.25, 1), opacity 0.38s ease;
   will-change: transform, opacity;
+  box-shadow: 0 18px 36px rgba(2, 6, 23, 0.55);
 }
 
 /* Turn indicator ring around the active seat. */
@@ -256,12 +257,15 @@
 /* Card landing on the discard pile */
 @keyframes card-slam {
   0% {
-    transform: translateY(-18px) scale(1.16) rotate(-6deg);
-    filter: brightness(1.5);
+    transform: translateY(-22px) scale(1.2) rotate(-7deg);
+    filter: brightness(1.55);
   }
-  55% {
-    transform: translateY(2px) scale(0.97) rotate(1deg);
-    filter: brightness(1.12);
+  45% {
+    transform: translateY(3px) scale(0.94) rotate(2deg);
+    filter: brightness(1.15);
+  }
+  70% {
+    transform: translateY(-2px) scale(1.03) rotate(-1deg);
   }
   100% {
     transform: translateY(0) scale(1) rotate(0deg);
@@ -270,7 +274,7 @@
 }
 
 .playing-card.is-slam {
-  animation: card-slam 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: card-slam 0.4s cubic-bezier(0.2, 1.5, 0.35, 1);
 }
 
 /* Shockwave ring for action cards */
@@ -459,10 +463,12 @@
   box-shadow: 0 12px 26px rgba(2, 6, 23, 0.5);
 }
 
-/* Tactile card press */
+/* Tactile card press — only for cards outside the fan (hand has its own :active) */
 .playing-card.is-playable:active {
-  transform: translateY(-18px) scale(0.97) !important;
   filter: brightness(1.08);
+}
+:not(.hand) > .playing-card.is-playable:active {
+  transform: translateY(-18px) scale(0.97);
 }
 
 /* Respect the user's motion preference */
@@ -473,6 +479,7 @@
   .seat.penalty-flash,
   .count-pop,
   .hand.is-my-turn,
+  .hand.is-my-turn .playing-card.is-playable,
   .anim-shake-table,
   .impact-ring {
     animation: none !important;

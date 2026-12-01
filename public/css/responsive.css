@@ -227,8 +227,11 @@
 /* ------------------------------------------------------- hover-capable only */
 
 @media (hover: none) {
-  .playing-card.is-playable:hover {
-    transform: translateY(-10px);
+  /* Never override hand fan transforms with a plain translateY — that was
+     pulling cards out of the fan and breaking tap targets on phones. */
+  .hand .playing-card.is-playable:hover,
+  .hand .playing-card.is-playable:focus-visible {
+    transform: translate(var(--tx), -20px) rotate(0deg) scale(1.07);
   }
 
   .btn:hover {

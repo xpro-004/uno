@@ -13,10 +13,11 @@
   border: 0;
   padding: 0;
   cursor: pointer;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease,
-    box-shadow 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease, opacity 0.18s ease, filter 0.18s ease;
   -webkit-tap-highlight-color: transparent;
-  filter: drop-shadow(0 10px 18px rgba(2, 6, 23, 0.45));
+  /* box-shadow is cheaper than filter: drop-shadow for many cards */
+  box-shadow: 0 10px 18px rgba(2, 6, 23, 0.45);
   touch-action: manipulation;
 }
 
@@ -25,6 +26,7 @@
   height: 100%;
   display: block;
   overflow: visible;
+  pointer-events: none;
 }
 
 .playing-card:focus-visible {
@@ -34,13 +36,15 @@
 
 .playing-card.is-static {
   cursor: default;
+  pointer-events: none;
 }
 
-/* Playable cards lift and glow. */
+/* Playable cards lift and glow (non-hand contexts: discard, modals). */
 .playing-card.is-playable {
   transform: translateY(-10px);
-  filter: drop-shadow(0 16px 24px rgba(2, 6, 23, 0.55))
-    drop-shadow(0 0 14px rgba(255, 255, 255, 0.35));
+  box-shadow:
+    0 16px 24px rgba(2, 6, 23, 0.55),
+    0 0 14px rgba(255, 255, 255, 0.28);
 }
 
 .playing-card.is-playable:hover {
@@ -49,9 +53,10 @@
 }
 
 .playing-card.is-disabled {
-  filter: brightness(0.8) saturate(0.85) drop-shadow(0 6px 12px rgba(2, 6, 23, 0.4));
-  opacity: 0.82;
+  filter: brightness(0.78) saturate(0.8);
+  opacity: 0.78;
   cursor: not-allowed;
+  pointer-events: none;
 }
 
 .playing-card.is-selected {

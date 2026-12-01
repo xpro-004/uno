@@ -19,7 +19,7 @@ export function buzz(pattern = 12) {
 
 /* ------------------------------------------------------------- card flights */
 
-function flight(source, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = {}) {
+function flight(source, toEl, { rotate = -8, opacity = 0.22, duration = 400 } = {}) {
   if (!source || !toEl || reduceMotion()) return;
   const snapshot = source.rect ? source : null;
   const from = snapshot ? snapshot.rect : source.getBoundingClientRect();
@@ -28,7 +28,7 @@ function flight(source, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = 
 
   const clone = snapshot ? snapshot.clone : source.cloneNode(true);
   clone.classList.add('flying-card');
-  clone.classList.remove('is-playable', 'is-disabled');
+  clone.classList.remove('is-playable', 'is-disabled', 'is-new', 'is-dealing');
   clone.style.left = `${from.left}px`;
   clone.style.top = `${from.top}px`;
   clone.style.width = `${from.width}px`;
@@ -38,7 +38,7 @@ function flight(source, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = 
 
   const dx = to.left + to.width / 2 - (from.left + from.width / 2);
   const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-  const scale = Math.max(0.5, to.width / from.width);
+  const scale = Math.max(0.55, to.width / from.width);
 
   requestAnimationFrame(() => {
     clone.style.transform = `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${rotate}deg)`;
@@ -49,7 +49,7 @@ function flight(source, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = 
 }
 
 export function animatePlay(fromEl, toEl) {
-  flight(fromEl, toEl, { rotate: -10, opacity: 0.2 });
+  flight(fromEl, toEl, { rotate: -12, opacity: 0.18, duration: 380 });
 }
 
 /**
@@ -71,11 +71,11 @@ export function snapshotCard(element) {
 
 export function animatePlaySnapshot(snapshot, toEl) {
   if (!snapshot || !toEl || reduceMotion()) return;
-  flight(snapshot, toEl, { rotate: -10, opacity: 0.2 });
+  flight(snapshot, toEl, { rotate: -12, opacity: 0.18, duration: 380 });
 }
 
 export function animateDraw(fromEl, toEl) {
-  flight(fromEl, toEl, { rotate: 8, opacity: 0.15 });
+  flight(fromEl, toEl, { rotate: 8, opacity: 0.15, duration: 360 });
 }
 
 /** A card thrown from another player's seat onto the discard pile. */
@@ -83,7 +83,7 @@ export function animateOpponentPlay(seatEl, toEl) {
   if (!seatEl) return;
   const ghost = seatEl.cloneNode(true);
   ghost.classList.add('flying-ghost');
-  flight(ghost, toEl, { rotate: 14, opacity: 0.55, duration: 520 });
+  flight(ghost, toEl, { rotate: 14, opacity: 0.5, duration: 460 });
 }
 
 /* ------------------------------------------------------------ table impact */

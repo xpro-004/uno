@@ -494,20 +494,28 @@ function renderHand(state) {
   const { width, overlap } = layoutHand(cards.length);
   const step = width * (1 + overlap);
   const middle = (cards.length - 1) / 2;
+  const playable = new Set(state.you.playableCardIds);
+
   cards.forEach((element, index) => {
     element.style.setProperty('--i', String(index));
     element.style.setProperty('--n', String(cards.length));
     element.style.setProperty('--x', String(Math.round((index - middle) * step)));
-    element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 2.4)));
+    // Slightly stronger arc so the fan reads more clearly
+    element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 3.2)));
+    // Base z-index from left→right; playable cards get a large boost so they
+    // always sit on top of neighbours and receive the correct tap.
+    const canPlay = playable.has(element.dataset.cardId);
+    const z = index + 1 + (canPlay ? 40 : 0);
+    element.style.setProperty('--z', String(z));
     if (!element.dataset.jitter) {
-      element.dataset.jitter = (Math.random() * 2.4 - 1.2).toFixed(2);
+      element.dataset.jitter = (Math.random() * 1.8 - 0.9).toFixed(2);
       element.style.setProperty('--jitter', `${element.dataset.jitter}deg`);
     }
   });
 
-  const playable = new Set(state.you.playableCardIds);
   for (const element of els.hand.children) {
     const id = element.dataset.cardId;
+    if (!id) continue;
     const canPlay = playable.has(id);
     element.classList.toggle('is-playable', canPlay);
     element.classList.toggle('is-disabled', !canPlay);
@@ -543,19 +551,31 @@ function renderHand(state) {
 }
 
 /**
- * Fits the hand into the viewport: wider overlap and smaller cards as the hand
- * grows, so a 20-card hand never spills off a phone screen.
+ * Fits the hand into the viewport: controlled overlap and smaller cards as the
+ * hand grows. Overlap is capped so cards stay distinguishable and tappable.
  */
 function layoutHand(count) {
+  // Less aggressive overlap than before — keeps each card's visible strip wide
+  // enough for reliable touch targets even at 15+ cards.
   const overlap =
-    count <= 5 ? -0.24 : count <= 8 ? -0.4 : count <= 12 ? -0.52 : count <= 16 ? -0.64 : -0.7;
+    count <= 4
+      ? -0.18
+      : count <= 7
+        ? -0.32
+        : count <= 10
+          ? -0.42
+          : count <= 14
+            ? -0.5
+            : count <= 18
+              ? -0.55
+              : -0.58;
   if (!els.hand) return { width: 92, overlap };
-  // 64px covers the rotation of the outermost cards on both sides
-  const available = (els.hand.clientWidth || window.innerWidth) - 64;
+  // Extra side padding accounts for rotation of the outermost cards
+  const available = (els.hand.clientWidth || window.innerWidth) - 72;
   const slots = 1 + Math.max(0, count - 1) * (1 + overlap);
   const width = slots > 0 ? available / slots : 92;
-  // very long hands get narrower cards so the fan still fits on a phone
-  const clamped = Math.max(count > 12 ? 44 : 52, Math.min(104, Math.round(width)));
+  const minW = count > 14 ? 48 : count > 10 ? 54 : 58;
+  const clamped = Math.max(minW, Math.min(104, Math.round(width)));
   els.hand.style.setProperty('--hand-card-w', `${clamped}px`);
   els.hand.style.setProperty('--hand-overlap', String(overlap));
   return { width: clamped, overlap };
@@ -1134,7 +1154,8 @@ function spawnAmbient() {
     'rgba(255, 90, 110, 0.45)',
     'rgba(255, 255, 255, 0.4)',
   ];
-  const count = window.innerWidth < 720 ? 10 : 18;
+  // Fewer particles = less continuous paint cost on low-end phones
+  const count = window.innerWidth < 720 ? 6 : 12;
   for (let index = 0; index < count; index += 1) {
     const mote = document.createElement('i');
     const size = 3 + Math.random() * 7;
