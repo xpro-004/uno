@@ -13,7 +13,7 @@ import {
 } from './connection.js';
 import { $ } from './utils.js';
 import { createCardElement } from './cardRenderer.js';
-import { sound } from './audio.js';
+import { sound, installAudioUnlock } from './audio.js';
 
 const NAME_PATTERN = /^[\p{L}\p{N} _.'-]+$/u;
 
@@ -169,36 +169,43 @@ function toggleJoinForm(force) {
   }
 }
 
+const DRESS_COLORS = ['red', 'blue', 'green', 'yellow'];
+const DRESS_ACTIONS = ['skip', 'reverse', 'draw2'];
+
+/** Random card for the ambient/hero dressing, so every visit looks new. */
+function randomDressCard(id) {
+  const roll = Math.random();
+  const color = DRESS_COLORS[(Math.random() * DRESS_COLORS.length) | 0];
+  if (roll > 0.9) return { id, color: null, type: Math.random() > 0.5 ? 'wild' : 'wild4' };
+  if (roll > 0.66) {
+    return { id, color, type: DRESS_ACTIONS[(Math.random() * DRESS_ACTIONS.length) | 0] };
+  }
+  return { id, color, type: 'number', value: (Math.random() * 10) | 0 };
+}
+
 function decorateFloatingCards() {
   if (!els.floating) return;
-  const samples = [
-    { id: 'float-1', color: 'red', type: 'number', value: 7 },
-    { id: 'float-2', color: 'blue', type: 'skip' },
-    { id: 'float-3', color: null, type: 'wild' },
-    { id: 'float-4', color: 'green', type: 'reverse' },
-    { id: 'float-5', color: 'yellow', type: 'draw2' },
-  ];
-  samples.forEach((card, index) => {
-    const element = createCardElement(card);
-    element.classList.add(`fc-${index + 1}`);
+  for (let index = 1; index <= 7; index += 1) {
+    const element = createCardElement(randomDressCard(`float-${index}`));
+    element.classList.add(`fc-${index}`);
+    // Random tilt + drift so the background never repeats.
+    element.style.setProperty('--rot', `${(Math.random() * 34 - 17).toFixed(1)}deg`);
+    element.style.setProperty('--drift-x', `${(Math.random() * 40 - 20).toFixed(1)}px`);
+    element.style.setProperty('--dur', `${(8 + Math.random() * 6).toFixed(1)}s`);
+    element.style.animationDelay = `${(-Math.random() * 8).toFixed(1)}s`;
     els.floating.appendChild(element);
-  });
+  }
 }
 
 function decorateHeroFan() {
   const fan = $('#heroFan');
   if (!fan) return;
-  const samples = [
-    { id: 'hero-1', color: 'red', type: 'number', value: 7 },
-    { id: 'hero-2', color: 'blue', type: 'skip' },
-    { id: 'hero-3', color: null, type: 'wild' },
-    { id: 'hero-4', color: 'green', type: 'draw2' },
-    { id: 'hero-5', color: 'yellow', type: 'number', value: 4 },
-  ];
-  samples.forEach((card, index) => {
+  const cards = Array.from({ length: 5 }, (_, index) => randomDressCard(`hero-${index + 1}`));
+  cards.forEach((card, index) => {
     const element = createCardElement(card);
     element.style.setProperty('--i', String(index));
-    element.style.setProperty('--n', String(samples.length));
+    element.style.setProperty('--n', String(cards.length));
+    element.style.setProperty('--jitter', `${(Math.random() * 4 - 2).toFixed(1)}deg`);
     fan.appendChild(element);
   });
 }
@@ -223,6 +230,7 @@ function initResumeBanner() {
 }
 
 function init() {
+  installAudioUnlock();
   decorateFloatingCards();
   decorateHeroFan();
   initResumeBanner();

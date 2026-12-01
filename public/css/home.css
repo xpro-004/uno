@@ -164,15 +164,24 @@
   position: absolute;
   --card-w: clamp(46px, 5.5vw, 70px);
   opacity: 0.3;
-  animation: float-card 9s ease-in-out infinite;
+  animation: float-card var(--dur, 9s) ease-in-out infinite;
   filter: blur(0.4px) drop-shadow(0 20px 30px rgba(2, 6, 23, 0.6));
 }
 
-.floating-cards .fc-1 { top: 16%; left: 4%; --rot: -14deg; animation-delay: -1s; }
-.floating-cards .fc-2 { top: 60%; left: 8%; --rot: 10deg; animation-delay: -3.5s; }
-.floating-cards .fc-3 { top: 22%; right: 5%; --rot: 12deg; animation-delay: -2s; }
-.floating-cards .fc-4 { top: 66%; right: 8%; --rot: -9deg; animation-delay: -5s; }
-.floating-cards .fc-5 { top: 42%; right: 2%; --rot: 18deg; animation-delay: -6s; }
+.floating-cards .fc-1 { top: 14%; left: 4%; }
+.floating-cards .fc-2 { top: 58%; left: 8%; }
+.floating-cards .fc-3 { top: 22%; right: 5%; }
+.floating-cards .fc-4 { top: 64%; right: 8%; }
+.floating-cards .fc-5 { top: 42%; right: 2%; }
+.floating-cards .fc-6 { top: 82%; left: 22%; }
+.floating-cards .fc-7 { top: 8%; right: 26%; }
+
+@media (max-width: 720px) {
+  .floating-cards .fc-6,
+  .floating-cards .fc-7 {
+    display: none;
+  }
+}
 
 /* ---------------------------------------------------------------- how to play */
 

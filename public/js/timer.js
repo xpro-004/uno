@@ -3,7 +3,7 @@
    ========================================================================== */
 
 export class TurnTimer {
-  constructor(root, { onExpire } = {}) {
+  constructor(root, { onExpire, onTick } = {}) {
     this.root = root;
     this.valueEl = root?.querySelector('.timer-value');
     this.progressEl = root?.querySelector('.progress');
@@ -12,6 +12,8 @@ export class TurnTimer {
     this.serverNow = () => Date.now();
     this.interval = null;
     this.onExpire = onExpire;
+    this.onTick = onTick;
+    this.lastSecond = null;
     this.circumference = 0;
     this.expiredForDeadline = null;
 
@@ -28,6 +30,7 @@ export class TurnTimer {
   }
 
   setDeadline(deadline, totalSeconds = 45) {
+    this.lastSecond = null;
     this.deadline = deadline || 0;
     this.totalMs = Math.max(1, totalSeconds * 1000);
     this.stop();
@@ -44,6 +47,10 @@ export class TurnTimer {
     const remaining = Math.max(0, this.deadline - this.serverNow());
     const seconds = Math.min(Math.ceil(this.totalMs / 1000), Math.ceil(remaining / 1000));
     if (this.valueEl) this.valueEl.textContent = String(seconds);
+    if (seconds !== this.lastSecond) {
+      this.lastSecond = seconds;
+      this.onTick?.(seconds);
+    }
 
     const fraction = Math.max(0, Math.min(1, remaining / this.totalMs));
     if (this.progressEl) {

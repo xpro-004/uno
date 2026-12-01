@@ -1,11 +1,25 @@
 /* ==========================================================================
-   animations.js — card flights, seat feedback and celebration effects
+   animations.js — card flights, table impact, haptics and celebration
    ========================================================================== */
 
 const reduceMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-function flight(fromEl, toEl, { rotate = -8, opacity = 0.25 } = {}) {
+/* ------------------------------------------------------------------ haptics */
+
+/** Short vibration patterns. Silently ignored where unsupported (iOS). */
+export function buzz(pattern = 12) {
+  if (reduceMotion()) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ------------------------------------------------------------- card flights */
+
+function flight(fromEl, toEl, { rotate = -8, opacity = 0.25, duration = 460 } = {}) {
   if (!fromEl || !toEl || reduceMotion()) return;
   const from = fromEl.getBoundingClientRect();
   const to = toEl.getBoundingClientRect();
@@ -30,7 +44,7 @@ function flight(fromEl, toEl, { rotate = -8, opacity = 0.25 } = {}) {
     clone.style.opacity = String(opacity);
   });
 
-  setTimeout(() => clone.remove(), 480);
+  setTimeout(() => clone.remove(), duration);
 }
 
 export function animatePlay(fromEl, toEl) {
@@ -39,6 +53,83 @@ export function animatePlay(fromEl, toEl) {
 
 export function animateDraw(fromEl, toEl) {
   flight(fromEl, toEl, { rotate: 8, opacity: 0.15 });
+}
+
+/** A card thrown from another player's seat onto the discard pile. */
+export function animateOpponentPlay(seatEl, toEl) {
+  if (!seatEl) return;
+  const ghost = seatEl.cloneNode(true);
+  ghost.classList.add('flying-ghost');
+  flight(ghost, toEl, { rotate: 14, opacity: 0.55, duration: 520 });
+}
+
+/* ------------------------------------------------------------ table impact */
+
+/** Landing squash on the discard pile, plus a shockwave for action cards. */
+export function slamDiscard(cardEl, { impact = 0 } = {}) {
+  if (!cardEl || reduceMotion()) return;
+  cardEl.classList.remove('is-slam');
+  void cardEl.offsetWidth;
+  cardEl.classList.add('is-slam');
+
+  if (impact > 0) {
+    const ring = document.createElement('span');
+    ring.className = `impact-ring impact-${impact}`;
+    cardEl.parentElement?.appendChild(ring);
+    setTimeout(() => ring.remove(), 700);
+    screenShake(impact >= 2 ? 7 : 4);
+  }
+}
+
+export function screenShake(strength = 4) {
+  if (reduceMotion()) return;
+  const root = document.querySelector('.table-shell') || document.body;
+  root.style.setProperty('--shake', `${strength}px`);
+  root.classList.remove('anim-shake-table');
+  void root.offsetWidth;
+  root.classList.add('anim-shake-table');
+  setTimeout(() => root.classList.remove('anim-shake-table'), 420);
+}
+
+/* ------------------------------------------------------------- seat pulses */
+
+/** Ring pulse when a seat becomes the active player. */
+export function turnPulse(seatEl) {
+  if (!seatEl || reduceMotion()) return;
+  seatEl.classList.remove('turn-pulse');
+  void seatEl.offsetWidth;
+  seatEl.classList.add('turn-pulse');
+  setTimeout(() => seatEl.classList.remove('turn-pulse'), 900);
+}
+
+/** Red flash on a seat that has just been penalised. */
+export function penaltyFlash(seatEl) {
+  if (!seatEl || reduceMotion()) return;
+  seatEl.classList.remove('penalty-flash');
+  void seatEl.offsetWidth;
+  seatEl.classList.add('penalty-flash');
+  setTimeout(() => seatEl.classList.remove('penalty-flash'), 700);
+}
+
+export function popCount(element) {
+  if (!element || reduceMotion()) return;
+  element.classList.remove('count-pop');
+  void element.offsetWidth;
+  element.classList.add('count-pop');
+  setTimeout(() => element.classList.remove('count-pop'), 460);
+}
+
+/** Staggered "cards dealt from the deck" entrance for a set of elements. */
+export function dealIn(elements, { step = 55, from = 'top-left' } = {}) {
+  if (reduceMotion() || !elements?.length) return;
+  [...elements].forEach((element, index) => {
+    element.classList.remove('is-dealing');
+    element.style.setProperty('--deal-delay', `${index * step}ms`);
+    element.dataset.dealFrom = from;
+    void element.offsetWidth;
+    element.classList.add('is-dealing');
+    setTimeout(() => element.classList.remove('is-dealing'), index * step + 700);
+  });
 }
 
 export function shakeElement(element) {

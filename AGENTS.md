@@ -48,3 +48,21 @@ npm test                      # 83 tests: unit + real-socket integration
 
 - The multiplayer suite boots a real server per file; running the full suite alongside other dev servers occasionally makes the rematch test flaky. Re-run `node --test tests/multiplayer.test.js` to confirm.
 - `node --check` on `public/js/*.js` is a fast syntax gate after edits.
+
+## Game feel layer (motion, sound, haptics)
+
+- `public/js/gameplay.js` → `reactToTableChange(previous, state)` diffs two server
+  states and drives every animation/sound. Never animate optimistically; the
+  server state is the only source of truth.
+- `public/js/animations.js` → `animateOpponentPlay`, `slamDiscard`, `turnPulse`,
+  `penaltyFlash`, `popCount`, `dealIn`, `buzz` (haptics), `burstConfetti`.
+  All of them no-op under `prefers-reduced-motion`.
+- `public/js/audio.js` → all SFX are synthesised with WebAudio (no asset files).
+  Call `installAudioUnlock()` in every page entry; mobile blocks audio until a
+  real gesture.
+- `public/js/timer.js` → `onTick(seconds)` fires once per displayed second.
+- Seats are rebuilt on every `room/game:state`, so seat-level animations can be
+  cut short by the next state. Hand cards are only rebuilt when the hand
+  signature changes, so `.is-dealing` sticks.
+- `tests/client-wiring.test.js` guards the whole feel layer statically; keep it
+  in sync when renaming those helpers.

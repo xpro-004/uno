@@ -82,10 +82,10 @@
 @keyframes float-card {
   0%,
   100% {
-    transform: translateY(0) rotate(var(--rot, -8deg));
+    transform: translate3d(0, 0, 0) rotate(var(--rot, -8deg));
   }
   50% {
-    transform: translateY(-22px) rotate(calc(var(--rot, -8deg) + 4deg));
+    transform: translate3d(var(--drift-x, 0px), -22px, 0) rotate(calc(var(--rot, -8deg) + 4deg));
   }
 }
 
@@ -246,4 +246,234 @@
 .timer.is-urgent .timer-value {
   color: #ff8a95;
   animation: pulse-dot 0.9s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   Game feel: landing impacts, deal-in, seat pulses, tactile press
+   ========================================================================== */
+
+/* Card landing on the discard pile */
+@keyframes card-slam {
+  0% {
+    transform: translateY(-18px) scale(1.16) rotate(-6deg);
+    filter: brightness(1.5);
+  }
+  55% {
+    transform: translateY(2px) scale(0.97) rotate(1deg);
+    filter: brightness(1.12);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+.playing-card.is-slam {
+  animation: card-slam 0.42s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+/* Shockwave ring for action cards */
+@keyframes impact-expand {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.75;
+    border-width: 3px;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+.impact-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 22%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+  animation: impact-expand 0.65s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  z-index: 4;
+}
+
+.impact-ring.impact-2 {
+  border-color: rgba(255, 107, 122, 0.95);
+  box-shadow: 0 0 26px rgba(255, 90, 110, 0.55);
+}
+
+/* Table shake */
+@keyframes table-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(calc(var(--shake, 4px) * -1), 2px, 0) rotate(-0.15deg);
+  }
+  40% {
+    transform: translate3d(var(--shake, 4px), -2px, 0) rotate(0.15deg);
+  }
+  60% {
+    transform: translate3d(calc(var(--shake, 4px) * -0.6), 1px, 0);
+  }
+  80% {
+    transform: translate3d(calc(var(--shake, 4px) * 0.5), -1px, 0);
+  }
+}
+
+.anim-shake-table {
+  animation: table-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* Cards dealt from the deck */
+@keyframes deal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-42vw, -34vh, 0) scale(0.42) rotate(-24deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+.is-dealing {
+  animation: deal-in 0.52s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  animation-delay: var(--deal-delay, 0ms);
+}
+
+.seat.is-dealing {
+  animation-name: deal-in-seat;
+}
+
+@keyframes deal-in-seat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -22vh, 0) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Seat turn pulse */
+@keyframes seat-turn-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(255, 197, 49, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0);
+  }
+}
+
+.seat.turn-pulse {
+  animation: seat-turn-pulse 0.85s ease-out;
+}
+
+/* Penalty flash */
+@keyframes penalty-flash {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  25% {
+    background-color: rgba(255, 77, 95, 0.32);
+  }
+  60% {
+    background-color: rgba(255, 77, 95, 0.12);
+  }
+}
+
+.seat.penalty-flash {
+  animation: penalty-flash 0.7s ease-out;
+}
+
+/* Card count pop */
+@keyframes count-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.45);
+    color: #fff;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.count-pop {
+  display: inline-block;
+  animation: count-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+/* Your-turn hand nudge */
+@keyframes hand-nudge {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(-10px);
+  }
+  60% {
+    transform: translateY(3px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+.hand.is-my-turn {
+  animation: hand-nudge 0.6s cubic-bezier(0.3, 1.4, 0.4, 1);
+}
+
+/* Ghost of an opponent's seat flying to the pile */
+.flying-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.7, 0.2), opacity 0.5s ease;
+  will-change: transform, opacity;
+  border-radius: 18px;
+}
+
+.flying-ghost > * {
+  display: none;
+}
+
+.flying-ghost::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.15));
+  box-shadow: 0 12px 26px rgba(2, 6, 23, 0.5);
+}
+
+/* Tactile card press */
+.playing-card.is-playable:active {
+  transform: translateY(-18px) scale(0.97) !important;
+  filter: brightness(1.08);
+}
+
+/* Respect the user's motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .playing-card.is-slam,
+  .is-dealing,
+  .seat.turn-pulse,
+  .seat.penalty-flash,
+  .count-pop,
+  .hand.is-my-turn,
+  .anim-shake-table,
+  .impact-ring {
+    animation: none !important;
+  }
 }

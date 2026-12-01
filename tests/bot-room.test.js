@@ -105,7 +105,8 @@ test('computers take their turns over the socket without human input', async () 
   assert.ok(botTurns >= 3, `computers should have played on their own (saw ${botTurns})`);
   assert.ok(humanTurns >= 1, 'the human should have been asked to move too');
   assert.ok(state.payload.discardCount > 1, 'cards were played');
-  assert.ok(state.payload.you.hand.length > 0);
+  // The human may have already emptied their hand and won the round.
+  assert.ok(Array.isArray(state.payload.you.hand));
 
   client.close();
   game.roomManager.deleteRoom(roomCode);

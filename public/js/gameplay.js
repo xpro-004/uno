@@ -23,8 +23,20 @@ import {
 } from './cardRenderer.js';
 import { TurnTimer } from './timer.js';
 import { ChatUI } from './chat.js';
-import { animatePlay, animateDraw, shakeElement, burstConfetti } from './animations.js';
-import { sound } from './audio.js';
+import {
+  animatePlay,
+  animateDraw,
+  animateOpponentPlay,
+  slamDiscard,
+  turnPulse,
+  penaltyFlash,
+  popCount,
+  dealIn,
+  buzz,
+  shakeElement,
+  burstConfetti,
+} from './animations.js';
+import { sound, installAudioUnlock } from './audio.js';
 
 const session = getSession();
 if (!session?.roomCode) window.location.replace('/');
@@ -36,6 +48,7 @@ const els = {
   exitBtn: $('#exitBtn'),
   opponents: $('#opponents'),
   turnPill: $('#turnPill'),
+  turnBanner: $('#turnBanner'),
   directionChip: $('#directionChip'),
   directionLabel: $('[data-direction-label]'),
   drawBtn: $('#drawBtn'),
@@ -88,6 +101,7 @@ const ui = {
   chatLoaded: false,
   chatCount: 0,
   soundOn: true,
+  dealPending: false,
 };
 
 let socket;
@@ -148,8 +162,9 @@ function bindSocket() {
     ui.lastRoundKey = null;
     ui.lastMatchKey = null;
     els.resultOverlay.hidden = true;
+    ui.dealPending = true;
     toast(`Round ${payload?.roundNumber || 1} starting`, 'info');
-    sound.uno();
+    sound.shuffle();
   });
 
   socket.on('game:round_finished', (result) => showRoundResult(result));
@@ -384,6 +399,10 @@ function renderHand(state) {
     element.style.setProperty('--i', String(index));
     element.style.setProperty('--n', String(cards.length));
     element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 2.4)));
+    if (!element.dataset.jitter) {
+      element.dataset.jitter = (Math.random() * 2.4 - 1.2).toFixed(2);
+      element.style.setProperty('--jitter', `${element.dataset.jitter}deg`);
+    }
   });
 
   const playable = new Set(state.you.playableCardIds);
@@ -497,6 +516,7 @@ function applyState(state) {
   renderHand(state);
   renderYou(state);
   renderActions(state);
+  reactToTableChange(previous, state);
 
   timer.setDeadline(state.turnDeadline, state.settings.turnSeconds);
 
@@ -527,13 +547,163 @@ function applyState(state) {
   }
 }
 
+/* ----------------------------------------------------- table reaction pass */
+
+// How hard a card lands: 0 = quiet, 1 = shockwave, 2 = heavy +2/+4 shake.
+const CARD_IMPACT = { skip: 1, reverse: 1, draw2: 1, wild4: 2 };
+
+function seatElement(playerId) {
+  return els.opponents.querySelector(`[data-player-id="${playerId}"]`);
+}
+
+/** Sound + haptic that belongs to a specific card face. */
+function cardFeedback(card) {
+  if (!card) return;
+  switch (card.type) {
+    case 'skip':
+      sound.skip();
+      buzz([12, 26, 12]);
+      break;
+    case 'reverse':
+      sound.reverse();
+      buzz([12, 26, 12]);
+      break;
+    case 'draw2':
+      sound.draw2();
+      buzz([18, 30, 18]);
+      break;
+    case 'wild':
+      sound.wild();
+      buzz([10, 20, 10]);
+      break;
+    case 'wild4':
+      sound.draw4();
+      buzz([24, 40, 40]);
+      break;
+    default:
+      sound.play();
+      buzz(10);
+  }
+}
+
+/** Subtle 3D tilt that follows the pointer — desktop only, purely decorative. */
+function installTableParallax() {
+  const center = document.querySelector('.table-center');
+  if (!center) return;
+  if (window.matchMedia?.('(hover: none), (pointer: coarse)').matches) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+  let frame = 0;
+  const onMove = (event) => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const rect = center.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width - 0.5;
+      const y = (event.clientY - rect.top) / rect.height - 0.5;
+      center.style.setProperty('--tilt-x', (x * 5).toFixed(2));
+      center.style.setProperty('--tilt-y', (-y * 3.5).toFixed(2));
+    });
+  };
+  center.addEventListener('pointermove', onMove);
+  center.addEventListener('pointerleave', () => {
+    center.style.setProperty('--tilt-x', '0');
+    center.style.setProperty('--tilt-y', '0');
+  });
+}
+
+/** Big "YOUR TURN" sweep across the table, like a mobile game cut-in. */
+function flashTurnBanner() {
+  if (!els.turnBanner) return;
+  els.turnBanner.classList.remove('is-shown');
+  void els.turnBanner.offsetWidth;
+  els.turnBanner.classList.add('is-shown');
+  setTimeout(() => els.turnBanner.classList.remove('is-shown'), 1200);
+}
+
+function nudgeHand() {
+  els.hand.classList.remove('is-my-turn');
+  void els.hand.offsetWidth;
+  els.hand.classList.add('is-my-turn');
+  setTimeout(() => els.hand.classList.remove('is-my-turn'), 900);
+}
+
+/**
+ * Turns the difference between two server states into motion and sound, so
+ * every play, draw, turn change and UNO window is felt rather than just
+ * redrawn. Driven purely by server state - never by optimistic guesses.
+ */
+function reactToTableChange(previous, state) {
+  if (ui.dealPending && state.status === 'playing') {
+    ui.dealPending = false;
+    dealIn([...els.hand.querySelectorAll('.playing-card')], { step: 45 });
+    dealIn([...els.opponents.querySelectorAll('.seat')], { step: 70 });
+    sound.deal();
+  }
+  if (!previous) return;
+
+  const newTop = state.topCard?.id !== previous.topCard?.id ? state.topCard : null;
+  if (newTop && state.status === 'playing') {
+    const actorId = previous.currentPlayerId;
+    if (actorId !== ui.myId) animateOpponentPlay(seatElement(actorId), els.discardStack);
+    slamDiscard(els.discardStack.querySelector('.playing-card'), {
+      impact: CARD_IMPACT[newTop.type] ?? 0,
+    });
+    cardFeedback(newTop);
+  }
+
+  const previousCounts = new Map(previous.players.map((player) => [player.id, player.cardCount]));
+  for (const player of state.players) {
+    const before = previousCounts.get(player.id);
+    if (before === undefined) continue;
+    const delta = player.cardCount - before;
+    if (delta <= 0) continue;
+
+    if (player.id === ui.myId) {
+      // A plain self-draw is already voiced by the draw button; penalties are not.
+      if (delta >= 2) {
+        sound.penalty();
+        buzz([30, 40, 30]);
+      }
+      continue;
+    }
+    const seat = seatElement(player.id);
+    popCount(seat?.querySelector('.seat-cards span'));
+    if (delta >= 2) {
+      penaltyFlash(seat);
+      sound.penalty();
+    } else {
+      sound.draw();
+    }
+  }
+
+  if (state.status === 'playing' && state.currentPlayerId !== previous.currentPlayerId) {
+    if (state.currentPlayerId === ui.myId) {
+      sound.turn();
+      buzz([0, 18, 40, 18]);
+      nudgeHand();
+      flashTurnBanner();
+    } else {
+      turnPulse(seatElement(state.currentPlayerId));
+      sound.otherTurn();
+    }
+  }
+
+  const unoOpened =
+    state.uno && !state.uno.called && previous.uno?.playerId !== state.uno.playerId;
+  if (unoOpened) {
+    turnPulse(seatElement(state.uno.playerId));
+    sound.unoAlarm();
+    buzz([0, 24, 50, 24]);
+  }
+}
+
 /* ------------------------------------------------------------------ actions */
 
 async function playCard(cardId, color) {
   const cardElement = els.hand.querySelector(`[data-card-id="${cardId}"]`);
   try {
     await socket.request('game:play_card', color ? { cardId, color } : { cardId });
-    sound.play();
     if (cardElement) animatePlay(cardElement, els.discardStack);
   } catch (error) {
     sound.error();
@@ -1006,12 +1176,21 @@ function bindUi() {
 }
 
 async function init() {
+  installAudioUnlock();
   socket = createSocket();
   wireConnectionIndicator(socket, els.conn);
   handleSessionExpiry(socket);
   wireSessionReplaced(socket);
   wireOfflineBanner(socket);
-  timer = new TurnTimer(els.timer);
+  installTableParallax();
+  timer = new TurnTimer(els.timer, {
+    onTick: (seconds) => {
+      if (seconds <= 10 && seconds > 0 && ui.game?.currentPlayerId === ui.myId) {
+        sound.tick(seconds);
+        if (seconds <= 5) buzz(8);
+      }
+    },
+  });
   timer.setServerNow(() => socket.serverNow());
   chat = new ChatUI({
     socket,

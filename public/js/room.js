@@ -14,7 +14,7 @@ import {
 } from './connection.js';
 import { $, toast, initials, colorIndex } from './utils.js';
 import { ChatUI } from './chat.js';
-import { sound } from './audio.js';
+import { sound, installAudioUnlock } from './audio.js';
 
 const session = getSession();
 if (!session?.roomCode) {
@@ -304,6 +304,7 @@ function bindUi() {
 }
 
 async function init() {
+  installAudioUnlock();
   socket = createSocket();
   wireConnectionIndicator(socket);
   handleSessionExpiry(socket);

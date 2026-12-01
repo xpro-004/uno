@@ -26,3 +26,36 @@ test('every page that shows a chat panel loads the chat script', async () => {
     assert.match(html, /data-chat\b/, `${page} should contain the chat panel`);
   }
 });
+
+// Game feel layer: every meaningful table change must be voiced and animated.
+// Regression guard: opponents used to play with no motion or sound at all.
+test('gameplay reacts to plays, draws and turn changes', async () => {
+  const source = await read('public/js/gameplay.js');
+  assert.match(source, /function reactToTableChange/, 'state diff pass must exist');
+  assert.match(source, /animateOpponentPlay\(/, 'opponent plays must animate from their seat');
+  assert.match(source, /slamDiscard\(/, 'the discard pile must land with impact');
+  assert.match(source, /popCount\(/, 'card counts must pop when a hand grows');
+  assert.match(source, /turnPulse\(/, 'the active seat must pulse');
+  assert.match(source, /sound\.turn\(\)/, 'my turn needs its own chime');
+  assert.match(source, /dealIn\(/, 'a new round must deal cards in');
+  assert.match(source, /installAudioUnlock\(\)/, 'audio must be unlocked on the first gesture');
+  assert.match(source, /installTableParallax\(\)/, 'the table tilts with the pointer');
+});
+
+test('the home screen dresses itself with random cards', async () => {
+  const source = await read('public/js/app.js');
+  assert.match(source, /function randomDressCard/, 'home cards must be generated, not hardcoded');
+  assert.match(source, /installAudioUnlock\(\)/, 'the home screen must unlock audio too');
+});
+
+test('the timer reports each second so it can tick audibly', async () => {
+  const source = await read('public/js/timer.js');
+  assert.match(source, /onTick/, 'TurnTimer must expose an onTick hook');
+});
+
+test('every card face has a dedicated sound', async () => {
+  const source = await read('public/js/audio.js');
+  for (const name of ['skip', 'reverse', 'draw2', 'draw4', 'wild', 'deal', 'shuffle', 'turn', 'tick', 'matchWin']) {
+    assert.match(source, new RegExp(`\\b${name}\\(`), `sound.${name}() must exist`);
+  }
+});
