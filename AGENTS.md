@@ -74,6 +74,16 @@ Rules that keep it there (each one was worth a measurable regression):
 - **No decorative infinite loops.** Whatever still loops must animate only
   `transform`/`opacity` (turn beacon, UNO alarm, CPU thinking, live dot,
   countdown). Animated `box-shadow`/`drop-shadow`/`filter` repaints per frame.
+- **Never animate `transform` on something the player taps.** A looping
+  transform makes the element a moving target; the browser drops taps aimed at
+  it and the player reads that as "the first tap does nothing". The idle hint on
+  playable cards is an `opacity` pulse on `::after` for this reason (the draw
+  pile too). Measured A/B: with the old `hand-idle` bob, 1 of 12 card taps
+  landed; with the glow, 12 of 12, first tap, 230-350 ms to the discard.
+- **Tolerate a drifting finger.** The fan re-lays out on every state push, so a
+  tap can arrive when the aimed card has shifted a few pixels. `onHandClick()`
+  delegates from `#hand` and falls back to `nearestHandCard()` (14 px slop)
+  instead of trusting the browser's hit test on a rotated, animated card.
 - **One hand pose variable.** `--fan` holds the resting transform so keyframes
   (`drawn-in`) land exactly on it. Ending on `transform: none` is only correct
   while a flex row supplies the position; with absolute cards it drops the card

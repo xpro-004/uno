@@ -388,18 +388,18 @@
   transform: rotate(1.5deg);
 }
 
-.draw-pile-btn.is-active .pile-stack {
-  animation: deck-breathe 2.4s ease-in-out infinite;
-}
-
-@keyframes deck-breathe {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-3px) scale(1.03);
-  }
+/* The draw pile breathes with a glow rather than a bob — see the note on
+ * .hand .playing-card.is-playable::after; moving the stack moves the tap target. */
+.draw-pile-btn.is-active .pile-stack::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 16px;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 2px rgba(255, 214, 92, 0.6),
+    0 16px 32px -8px rgba(255, 197, 49, 0.5);
+  animation: hand-glow 2.4s ease-in-out infinite;
 }
 
 /* discard pile: ghosts behind the live card */
@@ -642,20 +642,35 @@
     0 18px 30px -12px rgba(255, 197, 49, 0.55);
 }
 
-/* Subtle idle float on playable cards for game-feel (respects reduced motion) */
-@keyframes hand-idle {
+/* Playable cards pulse a glow instead of bobbing. An animated transform makes
+ * the card a moving tap target, and tap gestures aimed at a moving element are
+ * dropped by the browser — players felt this as "the first tap does nothing".
+ * A pseudo-element opacity pulse is composited and leaves the hit box still. */
+.hand .playing-card.is-playable::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius, 14px) + 2px);
+  pointer-events: none;
+  opacity: 0.18;
+  box-shadow:
+    0 0 0 2px rgba(255, 214, 92, 0.8),
+    0 10px 20px -10px rgba(255, 197, 49, 0.6);
+}
+
+@keyframes hand-glow {
   0%,
   100% {
-    transform: translate(var(--tx), calc((var(--lift, 0) - 11) * 1px)) rotate(var(--rot));
+    opacity: 0.16;
   }
   50% {
-    transform: translate(var(--tx), calc((var(--lift, 0) - 14) * 1px)) rotate(var(--rot));
+    opacity: 0.62;
   }
 }
 
-.hand.is-my-turn .playing-card.is-playable:not(:hover):not(:focus-visible):not(:active) {
-  animation: hand-idle 2.4s ease-in-out infinite;
-  animation-delay: calc(var(--i) * 40ms);
+.hand.is-my-turn .playing-card.is-playable:not(:hover):not(:focus-visible):not(:active)::after {
+  animation: hand-glow 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 60ms);
 }
 
 /* ------------------------------------------------------------ action bar */
@@ -778,7 +793,8 @@
   .color-halo,
   .draw-pile-btn.is-active .pile-stack,
   .seat.is-current::after,
-  .hand.is-my-turn .playing-card.is-playable {
+  .hand.is-my-turn .playing-card.is-playable::after,
+  .draw-pile-btn.is-active .pile-stack::after {
     animation: none !important;
   }
 }

@@ -163,12 +163,31 @@ test('nothing loops forever for decoration', async () => {
 
 test('looping animations only touch transform and opacity', async () => {
   const css = `${await read('public/css/animations.css')}${await read('public/css/board.css')}${await read('public/css/game.css')}`;
-  for (const name of ['pulse-dot', 'uno-pulse', 'seat-beacon', 'cpu-pulse', 'deck-breathe', 'glow-pulse']) {
+  for (const name of ['pulse-dot', 'uno-pulse', 'seat-beacon', 'cpu-pulse', 'glow-pulse', 'hand-glow']) {
     const at = css.indexOf(`@keyframes ${name}`);
     assert.ok(at > -1, `${name} missing`);
     const body = css.slice(at, css.indexOf('\n}', at));
     assert.ok(!/box-shadow|filter:|drop-shadow/.test(body), `${name} must not animate paint properties`);
   }
+});
+
+// A looping transform on a tappable card turns it into a moving target and the
+// browser silently drops taps aimed at it, which players reported as "the first
+// tap does nothing". The idle hint must therefore pulse opacity on a
+// pseudo-element, and the draw pile must not bob either.
+test('looping hints never move a tappable card', async () => {
+  const board = await read('public/css/board.css');
+  const idle = board.match(/\.hand\.is-my-turn[^{]*\{[^}]*\}/);
+  assert.ok(idle, 'the idle hint rule must exist');
+  assert.ok(/::after/.test(idle[0]), 'the idle pulse must sit on a pseudo-element');
+
+  const glowAt = board.indexOf('@keyframes hand-glow');
+  assert.ok(glowAt > -1, 'hand-glow keyframes missing');
+  const glow = board.slice(glowAt, board.indexOf('\n}', glowAt));
+  assert.ok(!/transform/.test(glow), 'hand-glow must not animate transform');
+  assert.ok(/opacity/.test(glow), 'hand-glow must animate opacity');
+
+  assert.ok(!/@keyframes deck-breathe/.test(board), 'the draw pile must glow, not bob');
 });
 
 // The phone layout once reverted the hand to a flex row with negative margins,

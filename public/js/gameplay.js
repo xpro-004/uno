@@ -480,7 +480,6 @@ function renderHand(state) {
     if (!element) {
       element = createCardElement(card, { interactive: true });
       element.classList.add('is-new');
-      element.addEventListener('click', () => onCardClick(element.__card));
       existing.set(card.id, element);
     }
     element.__card = card;
@@ -820,6 +819,52 @@ async function playCard(cardId, color) {
     sound.error();
     reportError(error);
   }
+}
+
+/**
+ * A tap has to survive the fan moving under the finger. Cards sit in a rotated
+ * fan that re-lays out on every state push, so the browser can deliver a click
+ * to the hand container even though the player aimed at a card. Resolve the
+ * nearest card in the row instead of dropping the tap.
+ */
+const HAND_TAP_SLOP = 14;
+
+function nearestHandCard(x, y) {
+  const row = els.hand.getBoundingClientRect();
+  if (y < row.top - HAND_TAP_SLOP || y > row.bottom + HAND_TAP_SLOP) return null;
+  let inside = null;
+  let insideZ = -Infinity;
+  let near = null;
+  let nearGap = Infinity;
+  for (const element of els.hand.querySelectorAll('.playing-card[data-card-id]')) {
+    const rect = element.getBoundingClientRect();
+    const z = Number(element.style.getPropertyValue('--z')) || 0;
+    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+      if (z > insideZ) {
+        inside = element;
+        insideZ = z;
+      }
+      continue;
+    }
+    const gapX = x < rect.left ? rect.left - x : x - rect.right;
+    const gapY = y < rect.top ? rect.top - y : y - rect.bottom;
+    const gap = Math.max(gapX, gapY);
+    if (gap <= HAND_TAP_SLOP && gap < nearGap) {
+      near = element;
+      nearGap = gap;
+    }
+  }
+  return (inside ?? near)?.__card ?? null;
+}
+
+function onHandClick(event) {
+  const hit = event.target.closest?.('.playing-card[data-card-id]');
+  if (hit?.__card) {
+    onCardClick(hit.__card);
+    return;
+  }
+  const fallback = nearestHandCard(event.clientX, event.clientY);
+  if (fallback) onCardClick(fallback);
 }
 
 function onCardClick(card) {
@@ -1216,6 +1261,7 @@ function closeSettings() {
 /* --------------------------------------------------------------------- init */
 
 function bindUi() {
+  els.hand.addEventListener('click', onHandClick);
   els.drawBtn.addEventListener('click', onDrawAction);
   els.drawPileBtn.addEventListener('click', () => {
     if (els.drawBtn.disabled) {
