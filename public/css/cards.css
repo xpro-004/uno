@@ -191,36 +191,8 @@
 
 /* ------------------------------------------------------------- hand layout */
 
-.hand {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 1.4rem 0.6rem 0.6rem;
-  min-height: calc(var(--card-w, 84px) * 1.55);
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.hand::-webkit-scrollbar {
-  display: none;
-}
-
-.hand .playing-card {
-  --card-w: var(--hand-card-w, clamp(70px, 15.5vw, 104px));
-  margin-left: calc(var(--card-w) * var(--hand-overlap, -0.32));
-}
-
-/* Entry animation lives in animations.css (.is-new -> drawn-in). */
-
-.hand .playing-card:first-child {
-  margin-left: 0;
-}
-
-.hand .playing-card.is-playable:hover {
-  z-index: 10;
-}
+/* The fan itself lives in board.css and is positioned with transforms only.
+   Entry animation lives in animations.css (.is-new -> drawn-in). */
 
 .hand-empty {
   color: var(--muted);

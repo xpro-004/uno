@@ -108,13 +108,14 @@
   }
 }
 
+/* transform only: an animated box-shadow repaints the element every frame */
 @keyframes glow-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.55), 0 0 18px rgba(255, 197, 49, 0.35);
+    transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(255, 197, 49, 0), 0 0 30px rgba(255, 197, 49, 0.6);
+    transform: scale(1.045);
   }
 }
 
@@ -479,17 +480,21 @@
 }
 
 /* A card drawn mid-game flies out of the draw pile into the fan. */
+/* Ends on the card's own fan pose. Landing on `transform: none` used to look
+   fine while the hand was a flex row, but with transform positioning it drops
+   the card half a slot off its place. */
 @keyframes drawn-in {
   0% {
     opacity: 0;
-    transform: translate3d(-4vw, -42vh, 0) scale(0.55) rotate(12deg);
+    transform: translate(calc(var(--tx, -50%) - 3vw), calc(var(--lift, 0) * 1px - 34vh))
+      scale(0.6) rotate(10deg);
   }
   60% {
     opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    transform: var(--fan, none);
   }
 }
 
@@ -606,8 +611,13 @@
   ::view-transition-new(root) {
     animation: none;
   }
+  /* Reduced motion means no travel, not a dead interface: entrances become
+     a short fade so the table still responds to every action. */
   .hand .playing-card.is-new,
-  .seat.seat-enter,
+  .seat.seat-enter {
+    animation: fade-in 0.16s ease both;
+  }
+
   .discard-stack .playing-card.is-buried {
     animation: none;
   }

@@ -2,6 +2,14 @@
    nav.js — screen changes that feel like an app, not a page reload
    ========================================================================== */
 
+// Chrome reports an aborted cross-document transition as an unhandled
+// rejection (for example when the navigation is superseded, or when the
+// browser has the feature turned off). The screen still changes, so this is
+// noise rather than a failure.
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason?.name === 'AbortError') event.preventDefault();
+});
+
 const reduceMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 

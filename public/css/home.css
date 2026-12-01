@@ -164,7 +164,6 @@
   position: absolute;
   --card-w: clamp(46px, 5.5vw, 70px);
   opacity: 0.3;
-  animation: float-card var(--dur, 9s) ease-in-out infinite;
   filter: blur(0.4px) drop-shadow(0 20px 30px rgba(2, 6, 23, 0.6));
 }
 
@@ -388,7 +387,6 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     0 30px 60px -30px rgba(0, 0, 0, 0.95);
-  backdrop-filter: blur(14px);
 }
 
 .auth-panel.panel::before {

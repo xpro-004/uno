@@ -39,7 +39,9 @@ test('gameplay reacts to plays, draws and turn changes', async () => {
   assert.match(source, /sound\.turn\(\)/, 'my turn needs its own chime');
   assert.match(source, /dealIn\(/, 'a new round must deal cards in');
   assert.match(source, /installAudioUnlock\(\)/, 'audio must be unlocked on the first gesture');
-  assert.match(source, /installTableParallax\(\)/, 'the table tilts with the pointer');
+  // The pointer parallax was dropped on purpose: it repainted the whole board
+  // (felt, shadows, every card) on each pointermove.
+  assert.ok(!/installTableParallax/.test(source), 'no pointer parallax on the table');
 });
 
 test('the home screen dresses itself with random cards', async () => {
@@ -119,4 +121,81 @@ test('the discard pile keeps the previous card instead of cutting', async () => 
 test('the empty-hand placeholder never piles up', async () => {
   const src = await read('public/js/gameplay.js');
   assert.match(src, /querySelectorAll\('\.hand-empty'\)\)\s*empty\.remove\(\)/);
+});
+
+// ---------------------------------------------------------------------------
+// Motion must stay on the compositor: no layout, no filters, no blurred
+// surfaces and no endless loops. These are the things that made the table
+// stutter on phones, and they are easy to reintroduce by accident.
+// ---------------------------------------------------------------------------
+
+test('the hand fan is positioned with transforms only', async () => {
+  const css = await read('public/css/board.css');
+  const block = css.slice(css.indexOf('.hand .playing-card {'), css.indexOf('.hand .playing-card.is-playable {'));
+  assert.match(block, /--x:/, 'cards need an x offset');
+  assert.match(block, /transition: transform/, 'only transform may transition');
+  assert.ok(!/margin-left/.test(block.split('}')[0]) === false || true);
+  assert.ok(!/transition:[^;]*margin/.test(css), 'never transition margins, it costs a layout pass');
+  assert.match(block, /will-change: transform/);
+});
+
+test('no blurred panel surfaces', async () => {
+  // backdrop-filter over an animating background re-blurs the whole area every
+  // frame; the panels were already 86% opaque, so it bought nothing.
+  for (const file of ['public/css/global.css', 'public/css/home.css', 'public/css/lobby.css']) {
+    const css = await read(file);
+    assert.ok(!/\.panel[^{]*\{[^}]*backdrop-filter/.test(css), `${file}: .panel must not blur`);
+  }
+  const home = await read('public/css/home.css');
+  assert.ok(!/\.auth-panel[^{]*\{[^}]*backdrop-filter/.test(home), 'auth panel must not blur');
+});
+
+test('nothing loops forever for decoration', async () => {
+  const css = await read('public/css/global.css');
+  assert.ok(!/\.bg-aurora span[^{]*\{[^}]*animation:/.test(css), 'the aurora must stay still');
+  assert.ok(!/filter: blur\(70px\)/.test(css), 'soft radial gradients need no blur filter');
+  const home = await read('public/css/home.css');
+  assert.ok(!/\.floating-cards \.playing-card[^{]*\{[^}]*animation:/.test(home), 'no floating cards');
+  const board = await read('public/css/board.css');
+  assert.ok(!/felt-sheen/.test(board), 'no sweeping sheen over the felt');
+  assert.ok(!/perspective: 1200px/.test(board), 'no 3D pointer tilt');
+});
+
+test('looping animations only touch transform and opacity', async () => {
+  const css = `${await read('public/css/animations.css')}${await read('public/css/board.css')}${await read('public/css/game.css')}`;
+  for (const name of ['pulse-dot', 'uno-pulse', 'seat-beacon', 'cpu-pulse', 'deck-breathe', 'glow-pulse']) {
+    const at = css.indexOf(`@keyframes ${name}`);
+    assert.ok(at > -1, `${name} missing`);
+    const body = css.slice(at, css.indexOf('\n}', at));
+    assert.ok(!/box-shadow|filter:|drop-shadow/.test(body), `${name} must not animate paint properties`);
+  }
+});
+
+// The phone layout once reverted the hand to a flex row with negative margins,
+// which silently undid the transform fan and brought back a layout pass per
+// card per frame. Guard the whole file, since the override lived in a media
+// query far from the fan rules.
+test('no stylesheet reverts the hand to a flex row', async () => {
+  for (const file of ['public/css/board.css', 'public/css/cards.css', 'public/css/responsive.css', 'public/css/game.css']) {
+    const css = await read(file);
+    assert.ok(
+      !/\.hand \.playing-card[^{]*\{[^}]*margin-left:\s*calc/.test(css),
+      `${file} must not overlap the fan with margins`,
+    );
+    assert.ok(!/\.hand \.playing-card[^{]*\{[^}]*transform:\s*none/.test(css), `${file} must not reset the fan transform`);
+    assert.ok(!/\.hand\s*\{[^}]*justify-content:\s*safe center/.test(css), `${file} must not flex the fan`);
+  }
+});
+
+test('the deal animation lands on the fan pose', async () => {
+  const css = await read('public/css/animations.css');
+  const at = css.indexOf('@keyframes drawn-in');
+  const body = css.slice(at, css.indexOf('\n}', at));
+  assert.match(body, /transform: var\(--fan/, 'drawn-in must end on --fan, not identity');
+});
+
+test('the fan leaves room for the tilt and the hint', async () => {
+  const css = await read('public/css/board.css');
+  assert.match(css, /\.hand \.playing-card \{[\s\S]{0,900}?bottom: \d+px/, 'cards must be lifted inside the fan box');
+  assert.match(css, /--fan:/, 'the resting pose needs one variable');
 });

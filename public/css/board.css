@@ -265,29 +265,14 @@
   pointer-events: none;
 }
 
-/* spotlight sweeping across the felt */
+/* Static sheen. An endlessly sweeping spotlight repaints the whole felt
+   under a 3D transform, which is the most expensive thing on this screen. */
 .board-felt::after {
   content: "";
   position: absolute;
-  inset: -30% -60%;
-  background: linear-gradient(
-    100deg,
-    transparent 42%,
-    rgba(255, 255, 255, 0.07) 50%,
-    transparent 58%
-  );
-  animation: felt-sheen 11s ease-in-out infinite;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 52%, rgba(255, 255, 255, 0.05) 66%, transparent 78%);
   pointer-events: none;
-}
-
-@keyframes felt-sheen {
-  0%,
-  100% {
-    transform: translateX(-28%);
-  }
-  50% {
-    transform: translateX(28%);
-  }
 }
 
 .board-stitch {
@@ -410,12 +395,10 @@
 @keyframes deck-breathe {
   0%,
   100% {
-    transform: translateY(0);
-    filter: drop-shadow(0 0 6px rgba(255, 197, 49, 0.35));
+    transform: translateY(0) scale(1);
   }
   50% {
-    transform: translateY(-3px);
-    filter: drop-shadow(0 0 18px rgba(255, 197, 49, 0.65));
+    transform: translateY(-3px) scale(1.03);
   }
 }
 
@@ -516,7 +499,9 @@
   position: relative;
   z-index: 3;
   padding: 0;
-  margin-top: -0.35rem;
+  /* the fan already provides its own head room; a negative margin here let
+     the identity strip ride over the table frame */
+  margin-top: 0;
 }
 
 /* the tray fades out at the sides so it never reads as a panel */
@@ -575,48 +560,55 @@
   font-size: 0.8rem;
 }
 
-/* hand: fanned on wide screens, flat scroll on phones */
+/*
+ * The fan is laid out with transforms only. Re-flowing cards with flex
+ * margins means a layout pass for every card on every frame, which is what
+ * made the hand stutter on phones; a composited translate costs nothing.
+ */
 .hand-wrap {
   padding: 0.2rem 0 0;
   overflow: visible;
 }
 
 .hand {
-  --fan-step: 2.6deg;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 0;
-  padding: clamp(0.7rem, 2vw, 1.2rem) 0 0.3rem;
-  min-height: calc(var(--hand-card-w, 92px) * 1.55);
+  --fan-step: 2deg;
+  position: relative;
+  display: block;
+  /* card height + a hair, with bottom padding holding the space the tilt
+     needs so the hint below never sits on the outermost cards */
+  height: calc(var(--hand-card-w, 92px) * 1.5 + 16px);
+  padding: 0;
   overflow: visible;
 }
 
 .hand .playing-card {
   --i: 0;
   --n: 1;
-  transform-origin: 50% 120%;
-  transform: translateY(calc(var(--lift, 0) * 1px))
-    rotate(calc((var(--i) - (var(--n) - 1) / 2) * var(--fan-step) + var(--jitter, 0deg)));
-  margin-left: calc(-1 * var(--card-w, 84px) * 0.32);
-  transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.22s ease,
-    box-shadow 0.22s ease;
-}
-
-.hand .playing-card:first-child {
+  --x: 0;
+  --card-w: var(--hand-card-w, 92px);
+  --tx: calc(-50% + var(--x, 0) * 1px);
+  --rot: calc((var(--i) - (var(--n) - 1) / 2) * var(--fan-step) + var(--jitter, 0deg));
+  /* One variable holds the resting pose so keyframes can land exactly on it. */
+  --fan: translate(var(--tx), calc(var(--lift, 0) * 1px)) rotate(var(--rot));
+  position: absolute;
+  left: 50%;
+  /* keeps the tilted corners clear of the hint below the fan */
+  bottom: 16px;
   margin-left: 0;
+  transform-origin: 50% 125%;
+  transform: var(--fan);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .hand .playing-card.is-playable {
   z-index: 2;
+  transform: translate(var(--tx), calc((var(--lift, 0) - 9) * 1px)) rotate(var(--rot));
 }
 
 .hand .playing-card.is-playable:hover,
 .hand .playing-card.is-playable:focus-visible {
-  transform: translateY(-16px) rotate(0deg) scale(1.06);
+  transform: translate(var(--tx), -18px) rotate(0deg) scale(1.06);
   z-index: 5;
 }
 
@@ -710,34 +702,8 @@
     max-height: min(42vh, 340px);
   }
 
-  .hand {
-    justify-content: safe center;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 0.5rem 0.7rem 0.95rem;
-    min-height: calc(var(--hand-card-w, 80px) * 1.5 + 1.9rem);
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .hand::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hand .playing-card {
-    transform: none;
-    margin-left: calc(var(--card-w) * var(--hand-overlap, -0.4));
-    flex: 0 0 auto;
-  }
-
-  .hand .playing-card:first-child {
-    margin-left: 0;
-  }
-
-  .hand .playing-card.is-playable:hover,
-  .hand .playing-card.is-playable:focus-visible {
-    transform: translateY(-10px) scale(1.04);
-  }
+  /* Phones keep the same transform fan as desktop; a flex+margin fallback
+     here meant every card play re-flowed the row (a layout pass per frame). */
 
   .seat {
     min-width: 72px;
@@ -811,18 +777,15 @@
   }
 }
 
-/* ------------------------------------------------- 3D table parallax (desktop) */
+/* The table stays flat. A pointer-following 3D tilt forced a full repaint of
+   the board (felt, shadows, every card) on each pointermove. */
 
 .table-center {
-  perspective: 1200px;
-  perspective-origin: 50% 42%;
+  perspective: none;
 }
 
 .table-center .board {
-  transform-style: preserve-3d;
-  transform: rotateX(calc(var(--tilt-y, 0) * 1deg)) rotateY(calc(var(--tilt-x, 0) * 1deg));
-  transition: transform 240ms ease-out;
-  will-change: transform;
+  transform-style: flat;
 }
 
 /* Only devices with a real pointer get the tilt; touch stays flat and cheap. */

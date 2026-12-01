@@ -49,6 +49,38 @@ npm test                      # 83 tests: unit + real-socket integration
 - The multiplayer suite boots a real server per file; running the full suite alongside other dev servers occasionally makes the rematch test flaky. Re-run `node --test tests/multiplayer.test.js` to confirm.
 - `node --check` on `public/js/*.js` is a fast syntax gate after edits.
 
+## Performance budget
+
+Measured, not guessed: headless Chromium at 390x844 @ DPR 3, frame times
+sampled with `requestAnimationFrame` during idle and during six card plays.
+
+| | before | after |
+|---|---|---|
+| idle frame (p50) | 50 ms (20 fps) | 16.7 ms (60 fps) |
+| play frame (p50) | 50 ms | 16.7 ms |
+| worst play frame | 133 ms | 50 ms |
+| long tasks | 0 | 0 |
+
+Rules that keep it there (each one was worth a measurable regression):
+
+- **Never animate a large blur.** Four 46vmax blobs with `filter: blur(70px)`
+  animating on a loop cost 3x the frame budget on their own; the ablation
+  reproduced the exact 50 ms frame. Soft radial gradients need no blur filter.
+- **Never animate layout.** The hand fan is `translate()` per card driven by
+  `--x`; margins, width and flex position re-run layout on every frame.
+- **No `backdrop-filter` on large surfaces.** The panels were already 86%
+  opaque, so the blur bought nothing and re-sampled the animated background
+  every frame. Small chips may keep theirs.
+- **No decorative infinite loops.** Whatever still loops must animate only
+  `transform`/`opacity` (turn beacon, UNO alarm, CPU thinking, live dot,
+  countdown). Animated `box-shadow`/`drop-shadow`/`filter` repaints per frame.
+- **One hand pose variable.** `--fan` holds the resting transform so keyframes
+  (`drawn-in`) land exactly on it. Ending on `transform: none` is only correct
+  while a flex row supplies the position; with absolute cards it drops the card
+  off its slot.
+- `tests/client-wiring.test.js` guards all of the above. If one of those tests
+  fails, the frame rate is about to regress.
+
 ## Game feel layer (motion, sound, haptics)
 
 - `public/js/gameplay.js` → `reactToTableChange(previous, state)` diffs two server

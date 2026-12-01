@@ -159,10 +159,7 @@ svg {
   width: 46vmax;
   height: 46vmax;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.35;
-  animation: aurora-drift 26s ease-in-out infinite alternate;
-  will-change: transform;
+  opacity: 0.3;
 }
 
 .bg-aurora span:nth-child(1) {
@@ -175,14 +172,12 @@ svg {
   top: 20vmax;
   right: -16vmax;
   background: radial-gradient(circle, rgba(61, 139, 255, 0.7), transparent 65%);
-  animation-delay: -8s;
 }
 
 .bg-aurora span:nth-child(3) {
   bottom: -22vmax;
   left: 20vmax;
   background: radial-gradient(circle, rgba(53, 196, 106, 0.55), transparent 65%);
-  animation-delay: -16s;
 }
 
 .bg-aurora span:nth-child(4) {
@@ -191,7 +186,6 @@ svg {
   width: 28vmax;
   height: 28vmax;
   background: radial-gradient(circle, rgba(255, 197, 49, 0.45), transparent 65%);
-  animation-delay: -4s;
 }
 
 /* ---------------------------------------------------------------- surfaces */
@@ -201,8 +195,6 @@ svg {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
 
 .panel--tight {

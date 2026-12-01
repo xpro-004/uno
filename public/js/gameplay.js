@@ -491,11 +491,13 @@ function renderHand(state) {
   });
 
   const cards = [...els.hand.children].filter((element) => element.dataset.cardId);
-  layoutHand(cards.length);
+  const { width, overlap } = layoutHand(cards.length);
+  const step = width * (1 + overlap);
   const middle = (cards.length - 1) / 2;
   cards.forEach((element, index) => {
     element.style.setProperty('--i', String(index));
     element.style.setProperty('--n', String(cards.length));
+    element.style.setProperty('--x', String(Math.round((index - middle) * step)));
     element.style.setProperty('--lift', String(Math.round(Math.abs(index - middle) * 2.4)));
     if (!element.dataset.jitter) {
       element.dataset.jitter = (Math.random() * 2.4 - 1.2).toFixed(2);
@@ -545,17 +547,28 @@ function renderHand(state) {
  * grows, so a 20-card hand never spills off a phone screen.
  */
 function layoutHand(count) {
-  if (!els.hand) return;
-  const overlap = count <= 5 ? -0.24 : count <= 8 ? -0.4 : count <= 12 ? -0.52 : -0.62;
-  const available = (els.hand.clientWidth || window.innerWidth) - 34;
+  const overlap =
+    count <= 5 ? -0.24 : count <= 8 ? -0.4 : count <= 12 ? -0.52 : count <= 16 ? -0.64 : -0.7;
+  if (!els.hand) return { width: 92, overlap };
+  // 64px covers the rotation of the outermost cards on both sides
+  const available = (els.hand.clientWidth || window.innerWidth) - 64;
   const slots = 1 + Math.max(0, count - 1) * (1 + overlap);
   const width = slots > 0 ? available / slots : 92;
-  const clamped = Math.max(52, Math.min(104, Math.round(width)));
+  // very long hands get narrower cards so the fan still fits on a phone
+  const clamped = Math.max(count > 12 ? 44 : 52, Math.min(104, Math.round(width)));
   els.hand.style.setProperty('--hand-card-w', `${clamped}px`);
   els.hand.style.setProperty('--hand-overlap', String(overlap));
-  // a shrinking hand should not stay scrolled sideways
-  if (els.hand.scrollWidth <= els.hand.clientWidth) els.hand.scrollLeft = 0;
+  return { width: clamped, overlap };
 }
+
+let resizeFrame = 0;
+window.addEventListener('resize', () => {
+  if (resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = 0;
+    if (ui.game) renderHand(ui.game);
+  });
+});
 
 function renderYou(state) {
   els.youName.textContent = state.you.name || session.name || 'You';
@@ -686,32 +699,6 @@ function cardFeedback(card) {
       sound.play();
       buzz(10);
   }
-}
-
-/** Subtle 3D tilt that follows the pointer — desktop only, purely decorative. */
-function installTableParallax() {
-  const center = document.querySelector('.table-center');
-  if (!center) return;
-  if (window.matchMedia?.('(hover: none), (pointer: coarse)').matches) return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-  let frame = 0;
-  const onMove = (event) => {
-    if (frame) return;
-    frame = requestAnimationFrame(() => {
-      frame = 0;
-      const rect = center.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      center.style.setProperty('--tilt-x', (x * 5).toFixed(2));
-      center.style.setProperty('--tilt-y', (-y * 3.5).toFixed(2));
-    });
-  };
-  center.addEventListener('pointermove', onMove);
-  center.addEventListener('pointerleave', () => {
-    center.style.setProperty('--tilt-x', '0');
-    center.style.setProperty('--tilt-y', '0');
-  });
 }
 
 /** Big "YOUR TURN" sweep across the table, like a mobile game cut-in. */
@@ -1286,7 +1273,6 @@ async function init() {
   handleSessionExpiry(socket);
   wireSessionReplaced(socket);
   wireOfflineBanner(socket);
-  installTableParallax();
   timer = new TurnTimer(els.timer, {
     onTick: (seconds) => {
       if (seconds <= 10 && seconds > 0 && ui.game?.currentPlayerId === ui.myId) {

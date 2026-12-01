@@ -263,7 +263,7 @@
 
 .draw-pile-btn.is-active {
   filter: drop-shadow(0 0 16px rgba(255, 197, 49, 0.5));
-  animation: glow-pulse 2s ease-in-out infinite;
+  animation: glow-pulse 1.9s ease-in-out infinite;
 }
 
 .draw-pile-btn.is-active:hover {
@@ -465,9 +465,7 @@
   display: grid;
   place-items: center;
   padding: 1.1rem;
-  background: rgba(3, 6, 16, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(3, 6, 16, 0.9);
   animation: fade-in 0.22s ease;
   overflow-y: auto;
 }
