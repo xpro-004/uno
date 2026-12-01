@@ -57,7 +57,9 @@ All settings are environment variables (see `.env.example`). Invalid values fall
 | `INITIAL_HAND_SIZE` | `7` | Cards dealt per player |
 | `TURN_SECONDS` | `45` | Server-authoritative turn length (5–300) |
 | `WINNING_SCORE` | `500` | Match target (50–5000) |
-| `RECONNECT_GRACE_SECONDS` | `120` | How long a disconnected seat is held |
+| `RECONNECT_GRACE_SECONDS` | `120` | How long a dropped **mid-game** seat is held |
+| `HOST_HANDOVER_SECONDS` | `30` | How long a disconnected host keeps the role |
+| `DISCONNECT_DEBOUNCE_MS` | `4000` | Delay before a closed socket counts as "away" |
 | `ROOM_IDLE_TIMEOUT_MINUTES` | `120` | Empty room cleanup |
 | `MAX_ROOMS` | `500` | Rejects new rooms beyond this |
 | `ALLOWED_ORIGINS` | *(empty)* | Comma-separated Origin allow-list; empty = allow all (dev). **Set this in production.** |
@@ -189,7 +191,7 @@ Critical actions are idempotent per `requestId`: retrying the same id returns th
 { "type": "player:reconnect", "payload": { "roomCode": "417657", "playerId": "…", "token": "…" } }
 ```
 
-The server validates the token against the room, restores the seat, replies with your private hand and the *remaining* turn time. Invalid or expired tokens are rejected with `connection:error`. A seat is held for `RECONNECT_GRACE_SECONDS`; if the host does not return, host role migrates to a connected player.
+The server validates the token against the room, restores the seat, replies with your private hand and the *remaining* turn time. Invalid or expired tokens are rejected with `connection:error`. In a **waiting** room the seat is never dropped: the player shows as `Offline — seat held` until the host removes them (two taps) or the idle sweep reclaims the room. Mid-game, the seat is held for `RECONNECT_GRACE_SECONDS`. A host who does not return within `HOST_HANDOVER_SECONDS` hands the role to a connected player; a reconnect inside that window keeps it.
 
 Client behaviour that keeps a table alive:
 
@@ -283,7 +285,8 @@ Restart=always
 
 - **In-memory only.** Restarting the server drops every room and match. There is no database and no persistence layer (intentional for v1).
 - **Single instance.** Horizontal scaling would need a shared room store and a pub/sub layer; the WebSocket layer currently assumes one process owns a room.
-- **Reconnect grace is fixed per process** (`RECONNECT_GRACE_SECONDS`), and an abandoned seat keeps its cards until the grace period expires — the room does not auto-skip abandoned players beyond the normal turn timer.
+- **Reconnect grace is fixed per process** (`RECONNECT_GRACE_SECONDS`). In a waiting room a seat is held indefinitely; mid-game an abandoned seat keeps its cards until the grace period expires.
+- Chrome may log a harmless "ViewTransition aborted" notice when two navigations overlap; it never affects gameplay.
 - **No spectator mode, no public matchmaking, no accounts** — by design.
 - **CPU opponents are deliberately simple.** They follow the rules perfectly and use a small heuristic (keep the colour you hold most of, punish a short next hand, save wilds), but they do not count cards, do not track the discard history, and never challenge a Wild Draw Four.
 - **CPUs do not "play" when nobody watches**: they act only while the room has an engine running, and a CPU-only room is cleaned up immediately.
