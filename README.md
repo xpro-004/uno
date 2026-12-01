@@ -1,6 +1,6 @@
 # UNO · Private Multiplayer
 
-A private, real-time UNO table for friends. No accounts, no matchmaking, no AI opponents — you type a display name, create a six-digit room, share the code, and play.
+A private, real-time UNO table for friends — and an optional table against the computer. No accounts, no matchmaking: you type a display name, create a six-digit room, share the code, and play. Or hit *Play vs computer* and a server-driven CPU sits down next to you.
 
 Every rule is enforced by the server: hands are private, cards cannot be played out of turn, the 45-second clock runs on server time, and the deck is shuffled with a CSPRNG.
 
@@ -65,8 +65,11 @@ All settings are environment variables (see `.env.example`). Invalid values fall
 | `RATE_LIMIT_MESSAGES_PER_SECOND` | `40` | Per-socket message budget |
 | `CHAT_RATE_LIMIT_MESSAGES` | `6` | Chat messages per window |
 | `CHAT_RATE_LIMIT_WINDOW_MS` | `5000` | Chat rate-limit window |
+| `MAX_BOTS` | `9` | Maximum CPU seats a room may hold |
+| `BOT_THINK_MS` | `900` | Delay before a CPU plays (base) |
+| `BOT_THINK_JITTER_MS` | `500` | Extra random delay, so CPUs do not feel robotic |
 
-Game rules are **not** configurable at runtime and never changed silently: classic 108-card UNO, stacking off, jump-in off, +4 challenge on, fixed turn timer, no AI.
+Game rules are **not** configurable at runtime and never changed silently: classic 108-card UNO, stacking off, jump-in off, +4 challenge on, fixed turn timer. CPU seats are opt-in per room — a room created without them is human-only.
 
 ---
 
@@ -98,6 +101,27 @@ Each turn gets exactly `TURN_SECONDS`. The server stamps a deadline, broadcasts 
 
 Numbers = face value, Skip/Reverse/Draw Two = 20, Wild/Wild Draw Four = 50. When a player empties their hand, the winner is credited with every opponent's remaining cards. A final +2/+4 penalty is applied before scoring. First to `WINNING_SCORE` wins the match; the host can start the next round or a full rematch from the result overlay.
 
+### Playing against the computer
+
+*Play vs computer* on the home screen creates a normal private room and seats 1, 2, 3 or 5 CPU
+opponents in it. The host can also press **+ Add computer** in any lobby (up to `MAX_BOTS`), so a
+table can mix friends and CPUs.
+
+A CPU is just another seat on the server:
+
+- It has no socket and no reconnect token, so it can never be resumed, replaced or impersonated.
+- Its moves are produced by `server/game/bot.js` from the **same state projection a human client
+  receives** (`getStateFor`) and applied through the **same engine calls** (`playCard`,
+  `drawCard`, `chooseColor`, `acceptWild4`, `endTurn`). Every move is validated by the engine, so a
+  CPU cannot break a rule any more than a browser can.
+- Moves are scheduled after every state flush with `BOT_THINK_MS` + jitter of "thinking", and the
+  45-second turn timer stays armed as a safety net — a stalled CPU simply times out like anyone else.
+- CPUs call UNO reliably (they pre-call at two cards), pick the colour they hold most of, hoard wilds,
+  and dump action cards when the next player is close to finishing. They never challenge a Wild Draw
+  Four.
+- A CPU is never host: host migration only ever considers human seats, and a room whose last human
+  leaves is deleted instead of leaving computers playing alone.
+
 ---
 
 ## Project layout
@@ -118,7 +142,8 @@ server/
   chat/              chatManager (sanitising, rate limiting, history)
   security/          validation (zod), rateLimit, sessionManager (reconnect tokens)
   utils/             random (CSPRNG helpers), logger (pino)
-tests/               deck, rules, gameplay, timer, room, chat, multiplayer (real sockets)
+tests/               deck, rules, gameplay, timer, room, chat, multiplayer (real sockets),
+                     bot (CPU brain + full CPU-vs-CPU round), bot-room (CPUs over real sockets)
 ```
 
 The engine is pure and deterministic given a seed/RNG, so tests drive it directly; `websocket.js` only translates messages into engine calls and never trusts client-supplied state.
@@ -148,7 +173,7 @@ Critical actions are idempotent per `requestId`: retrying the same id returns th
 
 **Player** — `player:set_name`, `player:joined`, `player:left`, `player:reconnect`, `player:disconnected`, `player:reconnected`, `player:kicked`
 
-**Room** — `room:create`, `room:join`, `room:leave`, `room:state`, `room:start`, `room:kick`, `room:return`, `room:host_changed`, `room:invite`
+**Room** — `room:create` (optional `bots: 0-9`), `room:add_bot`, `room:join`, `room:leave`, `room:state`, `room:start`, `room:kick`, `room:return`, `room:host_changed`, `room:invite`
 
 **Gameplay** — `game:started`, `game:state`, `game:play_card`, `game:draw_card`, `game:end_turn`, `game:call_uno`, `game:catch_uno`, `game:choose_color`, `game:challenge`, `game:turn_changed`, `game:timer_update`, `game:timeout`, `game:round_finished`, `game:match_finished`, `game:rematch`
 
@@ -259,7 +284,9 @@ Restart=always
 - **In-memory only.** Restarting the server drops every room and match. There is no database and no persistence layer (intentional for v1).
 - **Single instance.** Horizontal scaling would need a shared room store and a pub/sub layer; the WebSocket layer currently assumes one process owns a room.
 - **Reconnect grace is fixed per process** (`RECONNECT_GRACE_SECONDS`), and an abandoned seat keeps its cards until the grace period expires — the room does not auto-skip abandoned players beyond the normal turn timer.
-- **No spectator mode, no public matchmaking, no accounts, no bots** — by design.
+- **No spectator mode, no public matchmaking, no accounts** — by design.
+- **CPU opponents are deliberately simple.** They follow the rules perfectly and use a small heuristic (keep the colour you hold most of, punish a short next hand, save wilds), but they do not count cards, do not track the discard history, and never challenge a Wild Draw Four.
+- **CPUs do not "play" when nobody watches**: they act only while the room has an engine running, and a CPU-only room is cleaned up immediately.
 - **Chat is not persisted.** History lives in memory with the room.
 - **Rate limits are per socket**, so reconnecting resets a socket's budget (chat limits are per player within the room).
 - Timers are process-local (`setTimeout` plus deadline validation); a paused/blocked event loop delays timeouts until it recovers, at which point the deadline check still resolves the turn correctly.

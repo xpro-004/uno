@@ -1,8 +1,25 @@
 import { randomId } from '../utils/random.js';
 import { GameEngine } from '../game/engine.js';
 import { ChatManager } from '../chat/chatManager.js';
+import { applyAction as applyBotAction } from '../game/bot.js';
 
 const MAX_CHAT_HISTORY = 200;
+const BOT_NAMES = Object.freeze([
+  'Ava',
+  'Ben',
+  'Cleo',
+  'Dev',
+  'Eli',
+  'Fern',
+  'Gus',
+  'Hana',
+  'Ivo',
+  'June',
+  'Kai',
+  'Luna',
+]);
+// A single bot turn can legitimately take a few steps (draw -> play drawn card).
+const MAX_BOT_STEPS_PER_TURN = 6;
 
 /**
  * A private room: membership, lobby metadata, chat history and (once started)
@@ -10,7 +27,7 @@ const MAX_CHAT_HISTORY = 200;
  * WebSocket layer injects `broadcast` and `sendTo` when a socket is bound.
  */
 export class Room {
-  constructor({ code, config, now = () => Date.now(), chatManager }) {
+  constructor({ code, config, now = () => Date.now(), chatManager, logger = null }) {
     this.code = code;
     this.config = config;
     this.now = now;
@@ -31,6 +48,10 @@ export class Room {
       });
     this.broadcast = null;
     this.sendTo = null;
+    this.logger = logger;
+    this.botTimer = null;
+    this.botTurnSeq = -1;
+    this.botSteps = 0;
   }
 
   // -------------------------------------------------------------- membership
@@ -55,6 +76,54 @@ export class Room {
     }
     this.updatedAt = this.now();
     return player;
+  }
+
+  /** Adds a server-driven CPU seat. Bots have no token, so they can never be resumed. */
+  addBot() {
+    const player = {
+      id: randomId(),
+      name: this.nextBotName(),
+      token: null,
+      connected: true,
+      abandoned: false,
+      isHost: false,
+      isBot: true,
+      seat: this.seatSeq,
+      joinedAt: this.now(),
+      disconnectedAt: null,
+    };
+    this.seatSeq += 1;
+    this.players.set(player.id, player);
+    this.updatedAt = this.now();
+    return player;
+  }
+
+  nextBotName() {
+    const taken = new Set(this.playerList().map((player) => player.name.toLowerCase()));
+    for (const base of BOT_NAMES) {
+      if (!taken.has(base.toLowerCase())) return base;
+    }
+    let index = 2;
+    while (taken.has(`cpu ${index}`)) index += 1;
+    return `CPU ${index}`;
+  }
+
+  botCount() {
+    let count = 0;
+    for (const player of this.players.values()) if (player.isBot) count += 1;
+    return count;
+  }
+
+  canAddBot() {
+    return (
+      this.status === 'waiting' &&
+      !this.isFull() &&
+      this.botCount() < (this.config.game.maxBots ?? 9)
+    );
+  }
+
+  humanPlayerList() {
+    return this.playerList().filter((player) => !player.isBot);
   }
 
   getPlayer(playerId) {
@@ -96,7 +165,9 @@ export class Room {
   }
 
   transferHost() {
-    const candidates = this.playerList().filter((player) => player.connected && !player.abandoned);
+    const candidates = this.humanPlayerList().filter(
+      (player) => player.connected && !player.abandoned,
+    );
     const next = candidates[0] || this.playerList()[0] || null;
     for (const player of this.players.values()) player.isHost = false;
     this.hostId = next ? next.id : null;
@@ -121,7 +192,11 @@ export class Room {
     }
 
     this.status = 'playing';
-    const enginePlayers = this.playerList().map((player) => ({ id: player.id, name: player.name }));
+    const enginePlayers = this.playerList().map((player) => ({
+      id: player.id,
+      name: player.name,
+      isBot: Boolean(player.isBot),
+    }));
     const room = this;
     this.engine = new GameEngine({
       players: enginePlayers,
@@ -191,6 +266,7 @@ export class Room {
     if (hostId !== this.hostId) {
       return { ok: false, error: { code: 'NOT_HOST', message: 'Only the host can return the room to the lobby.' } };
     }
+    this.clearBotTimer();
     if (this.engine) {
       this.engine.turnManager.disarm();
       this.engine = null;
@@ -201,6 +277,11 @@ export class Room {
 
   /** Drains engine events and pushes them to connected sockets. */
   flushGameEvents() {
+    this.pushEngineEvents();
+    this.scheduleBotMove();
+  }
+
+  pushEngineEvents() {
     if (!this.engine) return;
     for (const event of this.engine.drainEvents()) {
       if (event.type === 'state') {
@@ -230,6 +311,85 @@ export class Room {
       const state = this.engine.getStateFor(player.id);
       this.sendTo?.(player.id, 'game:state', { ...state, roomCode: this.code });
     }
+  }
+
+  // -------------------------------------------------------------- CPU seats
+
+  clearBotTimer() {
+    if (this.botTimer) {
+      clearTimeout(this.botTimer);
+      this.botTimer = null;
+    }
+  }
+
+  /**
+   * Schedules one move for whichever CPU player currently owns the action.
+   * Bots act through the same engine calls a human client uses, so every move
+   * is validated exactly like a remote player's.
+   */
+  scheduleBotMove() {
+    const engine = this.engine;
+    if (!engine || engine.status !== 'playing') {
+      this.clearBotTimer();
+      return;
+    }
+    const current = engine.currentPlayer();
+    const seat = current ? this.players.get(current.id) : null;
+    if (!seat?.isBot) {
+      this.clearBotTimer();
+      return;
+    }
+    if (this.botTimer) return;
+
+    const base = this.config.game.botThinkMs ?? 900;
+    const jitter = this.config.game.botThinkJitterMs ?? 0;
+    const delay = base + (jitter > 0 ? Math.floor(Math.random() * jitter) : 0);
+    this.botTimer = setTimeout(() => {
+      this.botTimer = null;
+      this.runBotMove(seat.id);
+    }, delay);
+    this.botTimer.unref?.();
+  }
+
+  runBotMove(botId) {
+    const engine = this.engine;
+    if (!engine || engine.status !== 'playing') return;
+
+    const current = engine.currentPlayer();
+    const choosingColor = engine.awaitingColor === botId;
+    const answeringWild4 = engine.pendingWild4?.challengerId === botId;
+    if (!choosingColor && !answeringWild4 && current?.id !== botId) return;
+
+    if (this.botTurnSeq !== engine.turnSeq) {
+      this.botTurnSeq = engine.turnSeq;
+      this.botSteps = 0;
+    }
+    this.botSteps += 1;
+    if (this.botSteps > MAX_BOT_STEPS_PER_TURN) {
+      this.logger?.warn(
+        { roomCode: this.code, botId, turnSeq: engine.turnSeq },
+        'bot exceeded its step budget for this turn',
+      );
+      return;
+    }
+
+    const result = applyBotAction(engine, botId);
+    if (!result.ok) {
+      // Nothing to do or the engine refused: leave the turn to the 45s timer
+      // instead of retrying forever.
+      this.logger?.warn(
+        { roomCode: this.code, botId, error: result.error?.code },
+        'bot action rejected',
+      );
+      return;
+    }
+    this.flushGameEvents();
+  }
+
+  /** Stops bot timers and the turn timer; called when the room is dropped. */
+  dispose() {
+    this.clearBotTimer();
+    this.engine?.turnManager.disarm();
   }
 
   // -------------------------------------------------------------------- chat
@@ -282,6 +442,7 @@ export class Room {
         connected: player.connected,
         isHost: player.id === this.hostId,
         abandoned: player.abandoned,
+        isBot: Boolean(player.isBot),
       })),
       you: viewer
         ? { id: viewer.id, name: viewer.name, isHost: viewer.id === this.hostId }
@@ -291,6 +452,7 @@ export class Room {
         maxPlayers: this.config.game.maxPlayers,
         turnSeconds: this.config.game.turnSeconds,
         winningScore: this.config.game.winningScore,
+        maxBots: this.config.game.maxBots ?? 9,
       },
       chat: this.chatHistory(),
       createdAt: this.createdAt,
@@ -298,11 +460,16 @@ export class Room {
     };
   }
 
+  /** A room only counts as occupied while a human is seated; CPU-only rooms are dropped. */
   isEmpty() {
-    return this.players.size === 0;
+    return this.humanPlayerList().length === 0;
+  }
+
+  humanConnectedCount() {
+    return this.humanPlayerList().filter((player) => player.connected).length;
   }
 
   isIdle(timeoutMs) {
-    return this.connectedCount() === 0 && this.now() - this.updatedAt > timeoutMs;
+    return this.humanConnectedCount() === 0 && this.now() - this.updatedAt > timeoutMs;
   }
 }

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#060a18" />
     <meta
       name="description"
-      content="Private real-time multiplayer UNO with friends. No sign-up, no bots — just a six-digit room code."
+      content="Private real-time multiplayer UNO. Play with friends over a six-digit room code, or jump into a table against the computer."
     />
     <title>UNO — Private multiplayer card game</title>
     <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
@@ -31,8 +31,8 @@
           <span class="logo-sub">Private multiplayer</span>
         </h1>
         <p class="tagline">
-          Gather your friends, share a six-digit code and play the classic card game in real time.
-          No accounts, no downloads, no bots.
+          Gather your friends, share a six-digit code and play the classic card game in real time —
+          or sit down against the computer. No accounts, no downloads.
         </p>
         <div class="hero-fan" id="heroFan" aria-hidden="true"></div>
       </header>
@@ -73,6 +73,22 @@
           <button id="createBtn" class="btn btn-primary btn-block" type="button">
             Create private room
           </button>
+
+          <div class="cpu-block">
+            <div class="cpu-head">
+              <span class="cpu-label">Practice vs computer</span>
+              <div class="cpu-chips" id="cpuChips" role="group" aria-label="Number of computer opponents">
+                <button type="button" class="cpu-chip" data-bots="1" aria-pressed="false">1</button>
+                <button type="button" class="cpu-chip is-active" data-bots="2" aria-pressed="true">2</button>
+                <button type="button" class="cpu-chip" data-bots="3" aria-pressed="false">3</button>
+                <button type="button" class="cpu-chip" data-bots="5" aria-pressed="false">5</button>
+              </div>
+            </div>
+            <button id="cpuBtn" class="btn btn-secondary btn-block" type="button">
+              Play vs computer
+            </button>
+          </div>
+
           <button
             id="joinToggle"
             class="btn btn-ghost btn-block"
@@ -153,8 +169,8 @@
 
       <footer class="home-footer">
         <p>
-          <strong>UNO</strong> private tables · 2–10 players · 45-second turns · first to 500 points
-          wins
+          <strong>UNO</strong> private tables · 2–10 players · solo vs computer · 45-second turns ·
+          first to 500 points wins
         </p>
       </footer>
     </main>

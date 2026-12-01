@@ -772,3 +772,40 @@
     animation: none;
   }
 }
+
+/* --------------------------------------------------------- cpu opponents */
+
+.seat .badge-cpu {
+  background: rgba(160, 141, 255, 0.16);
+  color: #c8bcff;
+  border-color: rgba(160, 141, 255, 0.4);
+}
+
+.turn-pill .is-thinking {
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+.turn-pill .is-thinking::after {
+  content: '';
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: cpu-pulse 1.05s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+@keyframes cpu-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}

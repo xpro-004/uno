@@ -255,6 +255,7 @@ function renderOpponents(state) {
 
     const tags = document.createElement('div');
     tags.className = 'seat-tags';
+    if (player.isBot) tags.appendChild(badge('CPU', 'badge-cpu'));
     if (player.isHost) tags.appendChild(badge('Host', 'badge-host'));
     if (player.unoCalled) tags.appendChild(badge('UNO', 'badge-uno'));
     if (!player.connected) tags.appendChild(badge('Offline', 'badge-offline'));
@@ -343,6 +344,9 @@ function renderStatus(state) {
       const strong = document.createElement('strong');
       strong.textContent = 'Your turn';
       text.appendChild(strong);
+    } else if (current?.isBot) {
+      text.textContent = `${current.name} is thinking`;
+      text.classList.add('is-thinking');
     } else {
       text.textContent = `${current?.name || '—'}'s turn`;
     }

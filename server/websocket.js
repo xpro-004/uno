@@ -324,6 +324,7 @@ export class GameWebSocketServer {
       'room:leave': (ctx) => this.handleLeave(ctx),
       'room:start': (ctx) => this.handleStart(ctx),
       'room:kick': (ctx, payload) => this.handleKick(ctx, payload),
+      'room:add_bot': (ctx) => this.handleAddBot(ctx),
       'room:return': (ctx) => this.handleReturnToLobby(ctx),
       'room:invite': (ctx) => this.handleInvite(ctx),
       'game:play_card': (ctx, payload) => this.handleGameAction(ctx, (room, engine, player) =>
@@ -514,6 +515,7 @@ export class GameWebSocketServer {
     const result = this.roomManager.createRoom({
       name: payload.name,
       sessionManager: this.sessionManager,
+      bots: payload.bots ?? 0,
     });
     if (!result.ok) return result;
 
@@ -524,8 +526,14 @@ export class GameWebSocketServer {
     this.socketIdByPlayer.set(player.id, ctx.socketId);
     this.bindRoom(room);
 
-    this.sendLobbyState(room, player.id);
     room.addSystemMessage(`${player.name} created the room.`, 'join');
+    if (room.botCount() > 0) {
+      room.addSystemMessage(
+        `${room.botCount()} computer${room.botCount() === 1 ? '' : 's'} joined the table.`,
+        'join',
+      );
+    }
+    this.sendLobbyState(room, player.id);
     this.broadcastToRoom(room, 'player:joined', {
       player: { id: player.id, name: player.name, isHost: true, connected: true },
       hostId: room.hostId,
@@ -533,8 +541,30 @@ export class GameWebSocketServer {
 
     return {
       ok: true,
-      data: { roomCode: room.code, playerId: player.id, reconnectToken: token },
+      data: {
+        roomCode: room.code,
+        playerId: player.id,
+        reconnectToken: token,
+        bots: room.botCount(),
+      },
     };
+  }
+
+  handleAddBot(ctx) {
+    const room = this.currentRoom(ctx);
+    if (!room) {
+      return { ok: false, error: { code: 'NOT_IN_ROOM', message: 'You are not in a room.' } };
+    }
+    const result = this.roomManager.addBot(room, ctx.playerId);
+    if (!result.ok) return result;
+
+    room.addSystemMessage(`${result.player.name} (computer) joined the table.`, 'join');
+    this.broadcastToRoom(room, 'player:joined', {
+      player: { id: result.player.id, name: result.player.name, isBot: true, connected: true },
+      hostId: room.hostId,
+    });
+    this.broadcastLobbyState(room);
+    return { ok: true, data: { playerId: result.player.id, name: result.player.name } };
   }
 
   handleJoin(ctx, payload) {
@@ -612,6 +642,7 @@ export class GameWebSocketServer {
         id: player.id,
         name: player.name,
         isHost: player.id === room.hostId,
+        isBot: Boolean(player.isBot),
       })),
       settings: {
         turnSeconds: this.config.game.turnSeconds,
@@ -632,10 +663,11 @@ export class GameWebSocketServer {
     const result = this.roomManager.kickPlayer(room, ctx.playerId, payload.playerId);
     if (!result.ok) return result;
 
-    this.sessionManager.revokePlayer(result.player.id, room.code);
+    const isBot = Boolean(room.getPlayer(result.player.id)?.isBot);
+    if (!isBot) this.sessionManager.revokePlayer(result.player.id, room.code);
     this.cancelPlayerTimers(result.player.id);
 
-    const targetSocketId = this.socketIdByPlayer.get(result.player.id);
+    const targetSocketId = isBot ? null : this.socketIdByPlayer.get(result.player.id);
     if (targetSocketId) {
       this.sendToPlayer(result.player.id, 'player:kicked', {
         roomCode: room.code,

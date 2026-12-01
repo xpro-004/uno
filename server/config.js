@@ -29,6 +29,10 @@ export const config = {
     initialHandSize: int('INITIAL_HAND_SIZE', 7, { min: 1, max: 20 }),
     turnSeconds: int('TURN_SECONDS', 45, { min: 5, max: 300 }),
     winningScore: int('WINNING_SCORE', 500, { min: 50, max: 5000 }),
+    // CPU opponents ("play vs computer"): think time per move and room cap.
+    botThinkMs: int('BOT_THINK_MS', 900, { min: 0, max: 5000 }),
+    botThinkJitterMs: int('BOT_THINK_JITTER_MS', 500, { min: 0, max: 2000 }),
+    maxBots: int('MAX_BOTS', 9, { min: 0, max: 9 }),
   },
 
   rooms: {

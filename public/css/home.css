@@ -422,3 +422,75 @@
   border-color: rgba(255, 255, 255, 0.2);
   box-shadow: 0 22px 36px -24px rgba(0, 0, 0, 0.9);
 }
+
+/* --------------------------------------------------- practice vs computer */
+
+.cpu-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem 0.75rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cpu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.cpu-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.cpu-chips {
+  display: inline-flex;
+  padding: 0.15rem;
+  gap: 0.15rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cpu-chip {
+  min-width: 2rem;
+  padding: 0.28rem 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.cpu-chip:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.cpu-chip.is-active {
+  background: linear-gradient(180deg, #ffd76a, #f0a92b);
+  color: #241703;
+  box-shadow: 0 3px 10px rgba(240, 169, 43, 0.35);
+}
+
+.cpu-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 420px) {
+  .cpu-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+}

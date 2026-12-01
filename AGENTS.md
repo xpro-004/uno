@@ -29,6 +29,14 @@ npm test                      # 83 tests: unit + real-socket integration
 - Every screen with a chat panel must subscribe to **both** `chat:receive` and `chat:system` (see `room.js`, `gameplay.js`). `tests/client-wiring.test.js` guards this.
 - Last result is persisted to `sessionStorage['uno:lastResult']` by `persistResult(patch)` in `gameplay.js`; the payload passed in the patch wins over `ui.game` (which lags behind the event).
 
+## CPU seats (play vs computer)
+
+- A bot is a normal `Room` player with `isBot: true`, `token: null` and no socket. It can never be resumed, kicked by session, or made host (`Room.transferHost` only looks at `humanPlayerList()`).
+- Bots decide from `engine.getStateFor(botId)` (the same projection a browser gets) in `server/game/bot.js` (`planAction` / `applyAction`) and act through normal engine methods. Do not give the brain engine internals — if a bot needs a fact, it belongs in the projection.
+- `Room.flushGameEvents()` ends with `scheduleBotMove()`; every action/timeout path funnels through it, so never broadcast state around it. `runBotMove` is guarded by `MAX_BOT_STEPS_PER_TURN` and stops scheduling after a rejected action so a broken bot cannot spin.
+- `Room.isEmpty()` means "no humans left" — CPU-only rooms are dropped, and `isIdle()` counts human connections only.
+- Bot moves are timer-driven (`BOT_THINK_MS` + jitter); the 45s turn timer stays armed as the safety net.
+
 ## Reconnect invariants
 
 - Server: `DISCONNECT_DEBOUNCE_MS` (4 s) hides reload flaps; `player:disconnected` only fires after it, and a reconnect inside the window cancels it.

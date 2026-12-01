@@ -27,6 +27,7 @@ const els = {
   roomStatus: $('#roomStatus'),
   playerList: $('#playerList'),
   startBtn: $('#startBtn'),
+  addBotBtn: $('#addBotBtn'),
   leaveBtn: $('#leaveBtn'),
   copyBtn: $('#copyBtn'),
   shareBtn: $('#shareBtn'),
@@ -111,6 +112,18 @@ async function leaveRoom() {
   window.location.assign('/');
 }
 
+async function addComputer() {
+  els.addBotBtn.disabled = true;
+  try {
+    const result = await socket.request('room:add_bot', {});
+    toast(`${result.name} joined as a computer`, 'success');
+  } catch (error) {
+    reportError(error);
+  } finally {
+    els.addBotBtn.disabled = false;
+  }
+}
+
 async function kickPlayer(playerId) {
   try {
     await socket.request('room:kick', { playerId });
@@ -141,6 +154,7 @@ function renderPlayerRow(player, state) {
   nameText.textContent = player.name;
   name.appendChild(nameText);
   if (player.isHost) name.appendChild(badge('Host', 'badge-host'));
+  if (player.isBot) name.appendChild(badge('CPU', 'badge-cpu'));
   if (player.id === state.you?.id) name.appendChild(badge('You', 'badge-you'));
   main.appendChild(name);
 
@@ -151,7 +165,8 @@ function renderPlayerRow(player, state) {
   dot.dataset.online = String(Boolean(player.connected));
   sub.appendChild(dot);
   const statusText = document.createElement('span');
-  statusText.textContent = player.connected ? 'Ready' : 'Disconnected';
+  if (player.isBot) statusText.textContent = 'Computer';
+  else statusText.textContent = player.connected ? 'Ready' : 'Disconnected';
   sub.appendChild(statusText);
   main.appendChild(sub);
   row.appendChild(main);
@@ -180,14 +195,29 @@ function renderLobby(state) {
 
   const connected = state.players.filter((player) => player.connected).length;
   const isHost = Boolean(state.you?.isHost);
+  const botCount = state.players.filter((player) => player.isBot).length;
+  const maxBots = state.settings.maxBots ?? 9;
   els.startBtn.hidden = !isHost;
   els.startBtn.disabled = connected < state.settings.minPlayers;
 
+  const canAddBot =
+    isHost &&
+    state.status === 'waiting' &&
+    state.players.length < state.settings.maxPlayers &&
+    botCount < maxBots;
+  els.addBotBtn.hidden = !canAddBot;
+  els.addBotBtn.disabled = !canAddBot;
+
   if (isHost) {
-    els.hint.textContent =
-      connected < state.settings.minPlayers
-        ? `Waiting for ${state.settings.minPlayers - connected} more player(s)…`
-        : 'Everyone here? Start the game when you are ready.';
+    if (connected < state.settings.minPlayers) {
+      els.hint.textContent = botCount
+        ? `Need ${state.settings.minPlayers - connected} more player…`
+        : `Waiting for ${state.settings.minPlayers - connected} more player(s), or add a computer to start right away.`;
+    } else if (botCount && state.players.length - botCount === 1) {
+      els.hint.textContent = 'Solo practice table — start whenever you are ready.';
+    } else {
+      els.hint.textContent = 'Everyone here? Start the game when you are ready.';
+    }
   } else {
     els.hint.textContent = 'The host starts the game when everyone is ready.';
   }
@@ -267,6 +297,7 @@ function bindSocket() {
 
 function bindUi() {
   els.startBtn.addEventListener('click', startGame);
+  els.addBotBtn.addEventListener('click', addComputer);
   els.leaveBtn.addEventListener('click', leaveRoom);
   els.copyBtn.addEventListener('click', copyCode);
   els.shareBtn.addEventListener('click', shareRoom);

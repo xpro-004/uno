@@ -29,7 +29,7 @@ export class RoomManager {
     return null;
   }
 
-  createRoom({ name, sessionManager }) {
+  createRoom({ name, sessionManager, bots = 0 }) {
     const cleanName = sanitizeDisplayName(name);
     if (!cleanName) return err('INVALID_NAME', 'Names must be 2-20 safe characters.');
 
@@ -40,7 +40,12 @@ export class RoomManager {
     const code = this.generateCode();
     if (!code) return err('SERVER_FULL', 'Unable to allocate a room code.');
 
-    const room = new Room({ code, config: this.config, now: this.now });
+    const room = new Room({
+      code,
+      config: this.config,
+      now: this.now,
+      logger: this.logger,
+    });
     this.rooms.set(code, room);
 
     const placeholderToken = 'pending';
@@ -48,8 +53,35 @@ export class RoomManager {
     const token = sessionManager.issue({ playerId: player.id, roomCode: code });
     player.token = token;
 
-    this.logger?.info({ roomCode: code, playerId: player.id }, 'room created');
-    return { ok: true, room, player, token };
+    const addedBots = this.fillWithBots(room, bots);
+
+    this.logger?.info({ roomCode: code, playerId: player.id, bots: addedBots }, 'room created');
+    return { ok: true, room, player, token, bots: addedBots };
+  }
+
+  /** Seats up to `count` CPU players, never past the room or bot caps. */
+  fillWithBots(room, count = 1) {
+    const wanted = Math.max(0, Math.min(Number(count) || 0, this.config.game.maxBots ?? 9));
+    const added = [];
+    for (let i = 0; i < wanted && room.canAddBot(); i += 1) {
+      added.push(room.addBot());
+    }
+    return added.length;
+  }
+
+  /** Host-requested CPU seat (lobby only). */
+  addBot(room, hostId) {
+    if (room.status !== 'waiting') {
+      return err('GAME_ALREADY_STARTED', 'Computers can only be added before the game starts.');
+    }
+    if (room.hostId !== hostId) return err('NOT_HOST', 'Only the host can add computers.');
+    if (room.isFull()) return err('ROOM_FULL', 'That room is full.');
+    if (!room.canAddBot()) {
+      return err('BOT_LIMIT_REACHED', 'This room already has the maximum number of computers.');
+    }
+    const bot = room.addBot();
+    room.updatedAt = this.now();
+    return { ok: true, player: bot };
   }
 
   joinRoom({ code, name, sessionManager }) {
@@ -132,7 +164,7 @@ export class RoomManager {
     const removed = [];
     for (const [code, room] of this.rooms) {
       if (room.isEmpty() || room.isIdle(this.config.rooms.idleTimeoutMs)) {
-        if (room.engine) room.engine.turnManager.disarm();
+        room.dispose();
         this.rooms.delete(code);
         removed.push(code);
       }
@@ -142,11 +174,13 @@ export class RoomManager {
 
   stats() {
     let players = 0;
+    let bots = 0;
     let playing = 0;
     for (const room of this.rooms.values()) {
       players += room.players.size;
+      bots += room.botCount();
       if (room.status !== 'waiting') playing += 1;
     }
-    return { rooms: this.rooms.size, players, playing };
+    return { rooms: this.rooms.size, players, bots, playing };
   }
 }

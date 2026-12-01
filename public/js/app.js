@@ -20,6 +20,8 @@ const NAME_PATTERN = /^[\p{L}\p{N} _.'-]+$/u;
 const els = {
   name: $('#nameInput'),
   create: $('#createBtn'),
+  cpu: $('#cpuBtn'),
+  cpuChips: $('#cpuChips'),
   joinToggle: $('#joinToggle'),
   joinForm: $('#joinForm'),
   code: $('#codeInput'),
@@ -53,6 +55,10 @@ function showError(message) {
 function setBusy(value) {
   busy = value;
   els.create.disabled = value;
+  els.cpu.disabled = value;
+  els.cpuChips.querySelectorAll('.cpu-chip').forEach((chip) => {
+    chip.disabled = value;
+  });
   els.joinToggle.disabled = value;
   els.joinForm.querySelector('button').disabled = value;
   els.create.dataset.loading = String(value);
@@ -77,7 +83,8 @@ async function withSocket(task) {
   }
 }
 
-async function createRoom() {
+/** `bots` > 0 seats CPU opponents immediately ("play vs computer"). */
+async function createRoom(bots = 0) {
   if (busy) return;
   showError('');
   const check = validateName();
@@ -90,7 +97,7 @@ async function createRoom() {
   setBusy(true);
   try {
     await withSocket(async (socket) => {
-      const result = await socket.request('room:create', { name: check.name });
+      const result = await socket.request('room:create', { name: check.name, bots });
       rememberSession(result, check.name);
       sound.play();
       window.location.assign('/lobby');
@@ -103,6 +110,17 @@ async function createRoom() {
     showError(error.message || 'Could not create a room.');
     reportError(error);
     setBusy(false);
+  }
+}
+
+let cpuOpponents = 2;
+
+function selectCpuCount(count) {
+  cpuOpponents = count;
+  for (const chip of els.cpuChips.querySelectorAll('.cpu-chip')) {
+    const active = Number(chip.dataset.bots) === count;
+    chip.classList.toggle('is-active', active);
+    chip.setAttribute('aria-pressed', String(active));
   }
 }
 
@@ -226,7 +244,13 @@ function init() {
   els.name.addEventListener('input', updateCount);
   updateCount();
 
-  els.create.addEventListener('click', createRoom);
+  els.create.addEventListener('click', () => createRoom(0));
+  els.cpu.addEventListener('click', () => createRoom(cpuOpponents));
+  els.cpuChips.addEventListener('click', (event) => {
+    const chip = event.target.closest('.cpu-chip');
+    if (!chip) return;
+    selectCpuCount(Number(chip.dataset.bots));
+  });
   els.joinToggle.addEventListener('click', () => toggleJoinForm());
   els.joinForm.addEventListener('submit', joinRoom);
   els.code.addEventListener('input', () => {

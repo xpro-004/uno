@@ -872,3 +872,9 @@ svg {
   opacity: 0.55;
   cursor: progress;
 }
+
+.badge-cpu {
+  background: rgba(160, 141, 255, 0.16);
+  color: #c8bcff;
+  border-color: rgba(160, 141, 255, 0.4);
+}

@@ -38,7 +38,11 @@ export class GameEngine {
     this.now = deps.now || (() => Date.now());
     this.shuffle = deps.shuffle || shuffle;
     this.createDeck = deps.createDeck || createDeck;
-    this.players = players.map((player) => ({ id: player.id, name: player.name }));
+    this.players = players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      isBot: Boolean(player.isBot),
+    }));
 
     this.turnManager = new TurnManager({
       now: this.now,
@@ -851,6 +855,7 @@ export class GameEngine {
       players: this.players.map((player) => ({
         id: player.id,
         name: player.name,
+        isBot: Boolean(player.isBot),
         cardCount: this.handOf(player.id).length,
         score: this.scores.get(player.id) || 0,
         connected: this.meta.get(player.id)?.connected ?? true,
@@ -897,6 +902,7 @@ export class GameEngine {
       players: this.players.map((player) => ({
         id: player.id,
         name: player.name,
+        isBot: Boolean(player.isBot),
         cardCount: this.handOf(player.id).length,
       })),
     };

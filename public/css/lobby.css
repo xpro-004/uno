@@ -327,3 +327,19 @@
 .chat-emoji .emoji-btn:hover {
   transform: translateY(-2px) scale(1.08);
 }
+
+/* ------------------------------------------------------ computer seats */
+
+.badge-cpu {
+  background: rgba(160, 141, 255, 0.16);
+  color: #c8bcff;
+  border-color: rgba(160, 141, 255, 0.4);
+}
+
+.seat-row .badge-cpu + .badge-host {
+  margin-left: 0.1rem;
+}
+
+#addBotBtn {
+  white-space: nowrap;
+}
