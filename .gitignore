@@ -5,3 +5,6 @@ node_modules/
 .DS_Store
 coverage/
 .agent_tmp/
+
+# local download artifacts
+public/*.zip
